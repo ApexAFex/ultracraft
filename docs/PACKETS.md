@@ -43,10 +43,10 @@
 | 0x20 | `disconnect` | ✅ | — | разобран |
 | 0x21 | `disguised_chat` | ⬜ | 1-18 | чат от замаскированного отправителя |
 | 0x22 | `entity_event` | ✅ | — | разобран |
-| 0x23 | `entity_position_sync` | 🟡 | 0-03 | константа `TELEPORT_ENTITY` указывает на 0x23 и читает чужое тело |
+| 0x23 | `entity_position_sync` | ✅ | — | разобран; живой лог «Синхронизация позиции» |
 | 0x24 | `explode` | ✅ | — | разобран |
 | 0x25 | `add_transient_block` | ⬜ | 1-16 | временный блок |
-| 0x26 | `forget_level_chunk` | ⬜ | 0-05 | сервер выгрузил чанк |
+| 0x26 | `forget_level_chunk` | ✅ | — | чанк и меш забываются; живой лог «Забыт чанк сервером» |
 | 0x27 | `game_event` | ✅ | — | разобран |
 | 0x28 | `game_rule_values` | ⬜ | 1-01 | правила игры (59) |
 | 0x29 | `game_test_highlight_pos` | ⬜ | 1-23 | подсветка теста |
@@ -80,9 +80,9 @@
 | 0x45 | `player_combat_kill` | 🟡 | 1-17 | константа есть, не используется |
 | 0x46 | `player_info_remove` | ✅ | — | разобран |
 | 0x47 | `player_info_update` | 🟡 | 1-18 | разобран целиком, но пинг не показывается, режим/порядок/отображаемое имя не используются |
-| 0x48 | `player_look_at` | ⬜ | 0-08 | принудительный поворот взгляда |
+| 0x48 | `player_look_at` | ✅ | — | разобран тестом и командой; вживую сервер прислал `player_position` |
 | 0x49 | `player_position` | ✅ | — | разобран |
-| 0x4A | `player_rotation` | ⬜ | 0-08 | поворот камеры |
+| 0x4A | `player_rotation` | ✅ | — | живой лог «Поворот камеры: 90,0» |
 | 0x4B | `recipe_book_add` | ✅ | — | разобран |
 | 0x4C | `recipe_book_remove` | ⬜ | 1-19 | удаление рецепта |
 | 0x4D | `recipe_book_settings` | ⬜ | 1-19 | настройки книги рецептов |
@@ -94,7 +94,7 @@
 | 0x53 | `post_effects` | ⬜ | 1-24 | пост-эффекты |
 | 0x54 | `respawn` | ✅ | — | разобран |
 | 0x55 | `rotate_head` | ✅ | — | разобран |
-| 0x56 | `section_blocks_update` | ⬜ | 0-04 | несколько блоков сразу (fill, взрыв) |
+| 0x56 | `section_blocks_update` | ✅ | — | живой `fill`: 91 и 30 блоков применены |
 | 0x57 | `select_advancements_tab` | ⬜ | 1-19 | выбрать вкладку достижений |
 | 0x58 | `server_data` | ⬜ | 1-15 | данные сервера (MOTD, иконка) |
 | 0x59 | `set_action_bar_text` | ✅ | — | разобран |
@@ -111,7 +111,7 @@
 | 0x64 | `set_display_objective` | ✅ | — | разобран |
 | 0x65 | `set_entity_data` | ✅ | — | разобран |
 | 0x66 | `set_entity_link` | ✅ | — | разобран |
-| 0x67 | `set_entity_motion` | ⬜ | 0-06 | импульс сущности (отбрасывание) |
+| 0x67 | `set_entity_motion` | ✅ | — | живой лог «Импульс»; предсказание на 2 тика |
 | 0x68 | `set_equipment` | ✅ | — | разобран |
 | 0x69 | `set_experience` | ✅ | — | разобран |
 | 0x6A | `set_health` | ✅ | — | разобран |
@@ -131,12 +131,12 @@
 | 0x78 | `start_configuration` | ⬜ | 1-21 | перезапуск фазы конфигурации |
 | 0x79 | `stop_sound` | ⬜ | 1-15 | остановить звук |
 | 0x7A | `store_cookie` | ⬜ | 1-21 | сохранить cookie |
-| 0x7B | `swing_animation` | ⬜ | 0-07 | взмах руки |
+| 0x7B | `swing_animation` | ✅ | — | разобран тестом; вживую пакет не наблюдался |
 | 0x7C | `system_chat` | ✅ | — | разобран |
 | 0x7D | `tab_list` | ✅ | — | разобран |
 | 0x7E | `tag_query` | ⬜ | 1-21 | запрос набора |
 | 0x7F | `take_item_entity` | ✅ | — | разобран |
-| 0x80 | `teleport_entity` | ⬜ | 0-03 | телепорт сущности (настоящий id 0x80) |
+| 0x80 | `teleport_entity` | ✅ | — | разобран тестом; вживую сервер шлёт 0x23 |
 | 0x81 | `test_instance_block_status` | ⬜ | 1-23 | статус тестового блока |
 | 0x82 | `ticking_state` | ⬜ | 1-23 | ticking_state |
 | 0x83 | `ticking_step` | ⬜ | 1-23 | ticking_step |
@@ -153,4 +153,5 @@
 | 0x8E | `clear_dialog` | ⬜ | 1-07 | закрыть диалог |
 | 0x8F | `show_dialog` | ⬜ | 1-07 | показать диалог |
 
-Итого: 144 пакета — ✅ 64, 🟡 8, ⬜ 72.
+Итого: 144 пакета — ✅ 72, 🟡 7, ⬜ 65.
+

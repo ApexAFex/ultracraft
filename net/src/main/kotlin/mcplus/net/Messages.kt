@@ -92,17 +92,72 @@ internal fun readFeatureFlags(reader: ByteReader): List<String> {
 }
 
 /**
- * Начало CommonPlayerSpawnInfo из пакета espawn: тип измерения и имя измерения.
+ * `CommonPlayerSpawnInfo` из пакета `respawn` целиком.
  *
- * Этого достаточно, чтобы понять, что игрок сменил мир (Нижний мир, Край, обычный):
- * остальные поля (seed, режим игры, точка смерти) для отрисовки не нужны.
+ * Раньше читались только тип и имя измерения — этого хватало, чтобы переключить небо, но
+ * не хватало ни на что остальное. Формат снят с сервера (`javap CommonPlayerSpawnInfo`):
+ * тип-держатель, ключ измерения, сид, режим, прошлый режим, флаги, точка смерти, задержка
+ * портала и уровень моря.
  */
-data class SpawnInfo(val dimensionTypeId: Int, val dimensionName: String)
+data class SpawnInfo(
+    val dimensionTypeId: Int,
+    val dimensionName: String,
+    val hashedSeed: Long = 0L,
+    val gameType: Int = 0,
+    val previousGameType: Int? = null,
+    val debugWorld: Boolean = false,
+    val flatWorld: Boolean = false,
+    /** Измерение смерти и координаты: `null`, если смерти не было. */
+    val deathDimension: String? = null,
+    val deathX: Int = 0,
+    val deathY: Int = 0,
+    val deathZ: Int = 0,
+    val portalCooldown: Int = 0,
+    val seaLevel: Int = 0,
+    /** Байт «что сохранить» из самого `respawn`. */
+    val dataToKeep: Int = 0,
+)
 
 fun readSpawnInfo(reader: ByteReader): SpawnInfo {
     val dimensionTypeId = reader.readVarInt()
     val dimensionName = reader.readString()
-    return SpawnInfo(dimensionTypeId, dimensionName)
+    val hashedSeed = reader.readLong()
+    val gameType = reader.readVarInt()
+    // Optional<GameType> кодируется как OPTIONAL_VAR_INT: bool, затем VarInt.
+    val previousGameType = if (reader.readBoolean()) reader.readVarInt() else null
+    val debugWorld = reader.readBoolean()
+    val flatWorld = reader.readBoolean()
+    // Optional<GlobalPos>: bool, затем ключ измерения и упакованная позиция.
+    var deathDimension: String? = null
+    var deathX = 0
+    var deathY = 0
+    var deathZ = 0
+    if (reader.readBoolean()) {
+        deathDimension = reader.readString()
+        val pos = reader.readPosition()
+        deathX = pos.x
+        deathY = pos.y
+        deathZ = pos.z
+    }
+    val portalCooldown = reader.readVarInt()
+    val seaLevel = reader.readVarInt()
+    val dataToKeep = reader.remaining.coerceAtLeast(0).let { if (it > 0) reader.readUnsignedByte() else 0 }
+    return SpawnInfo(
+        dimensionTypeId = dimensionTypeId,
+        dimensionName = dimensionName,
+        hashedSeed = hashedSeed,
+        gameType = gameType,
+        previousGameType = previousGameType,
+        debugWorld = debugWorld,
+        flatWorld = flatWorld,
+        deathDimension = deathDimension,
+        deathX = deathX,
+        deathY = deathY,
+        deathZ = deathZ,
+        portalCooldown = portalCooldown,
+        seaLevel = seaLevel,
+        dataToKeep = dataToKeep,
+    )
 }
 
 internal fun readJoinGame(reader: ByteReader): JoinGame {

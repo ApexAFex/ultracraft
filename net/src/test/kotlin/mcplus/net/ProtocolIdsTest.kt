@@ -1,0 +1,157 @@
+package mcplus.net
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.fail
+
+/**
+ * Сверка номеров пакетов с таблицей из серверного jar.
+ *
+ * Таблица `packets-clientbound.tsv` — это вывод `tools/protocol-ids.java` (регистрация
+ * пакетов 26.3). Тест ловит сдвиг номеров при обновлении версии и ошибки вроде той, из-за
+ * которой `TELEPORT_ENTITY` указывал на 0x23: там номер был валидным, но **чужим** пакетом,
+ * поэтому проверяется ещё и имя.
+ *
+ * Обновление: `java -cp tools/mcd/server-26.3.jar tools/protocol-ids.java` и заменить файл.
+ */
+class ProtocolIdsTest {
+
+    @Test
+    fun `every clientbound constant points at its own packet`() {
+        val table = loadTable()
+        assertEquals(144, table.size, "В таблице должно быть 144 клиентских пакета")
+
+        val synonyms = mapOf(
+            "SPAWN_ENTITY" to "add_entity",
+            "CHUNK_DATA" to "level_chunk_with_light",
+            "UPDATE_ENTITY_POSITION" to "move_entity_pos",
+            "UPDATE_ENTITY_POSITION_ROTATION" to "move_entity_pos_rot",
+            "UPDATE_ENTITY_ROTATION" to "move_entity_rot",
+            "TAKE_ITEM" to "take_item_entity",
+            "ENTITY_SOUND" to "sound_entity",
+            "PLAYER_REMOVE" to "player_info_remove",
+            "SYNCHRONIZE_POSITION" to "player_position",
+            "MAP_DATA" to "map_item_data",
+            "ACKNOWLEDGE_BLOCK_CHANGE" to "block_changed_ack",
+            "ABILITIES" to "player_abilities",
+            "PLAYER_INFO" to "player_info_update",
+        )
+
+        val expected = expectedConstants()
+        assertEquals(79, expected.size, "Клиентских констант должно быть 79")
+        val seen = HashMap<Int, String>()
+        for ((constant, id) in expected) {
+            val packet = table[id] ?: fail("$constant: id 0x${id.toString(16)} нет в таблице")
+            val wanted = (synonyms[constant] ?: constant).normalize()
+            assertEquals(
+                wanted,
+                packet.normalize(),
+                "$constant указывает на 0x${id.toString(16)} = $packet",
+            )
+            val previous = seen.put(id, constant)
+            if (previous != null && previous != constant) {
+                fail("$previous и $constant делят id 0x${id.toString(16)}")
+            }
+        }
+    }
+
+    private fun String.normalize(): String = lowercase().replace("_", "")
+
+    private fun loadTable(): Map<Int, String> {
+        val stream = javaClass.getResourceAsStream("/packets-clientbound.tsv")
+        assertNotNull(stream, "Нет ресурса packets-clientbound.tsv")
+        val table = HashMap<Int, String>()
+        stream.bufferedReader().forEachLine { line ->
+            if (line.isBlank() || line.startsWith("#")) return@forEachLine
+            val parts = line.split('\t')
+            if (parts.size < 2) return@forEachLine
+            val id = parts[0].removePrefix("0x").toIntOrNull(16) ?: return@forEachLine
+            table[id] = parts[1]
+        }
+        return table
+    }
+
+    /** Все константы `Protocol777.Play` клиентского направления: имя → номер. */
+    private fun expectedConstants(): Map<String, Int> = mapOf(
+        "BOSS_EVENT" to 0x09,
+        "CHUNK_BATCH_FINISHED" to 0x0B,
+        "DISCONNECT" to 0x20,
+        "SPAWN_ENTITY" to 0x01,
+        "ANIMATE" to 0x02,
+        "ENTITY_EVENT" to 0x22,
+        "SET_PASSENGERS" to 0x6D,
+        "SET_ENTITY_LINK" to 0x66,
+        "RECIPE_BOOK_ADD" to 0x4B,
+        "REMOVE_ENTITIES" to 0x4E,
+        "UPDATE_ENTITY_POSITION" to 0x36,
+        "UPDATE_ENTITY_POSITION_ROTATION" to 0x37,
+        "UPDATE_ENTITY_ROTATION" to 0x39,
+        "LEVEL_EVENT" to 0x2F,
+        "EXPLODE" to 0x24,
+        "ROTATE_HEAD" to 0x55,
+        "ENTITY_POSITION_SYNC" to 0x23,
+        "TELEPORT_ENTITY" to 0x80,
+        "SECTION_BLOCKS_UPDATE" to 0x56,
+        "FORGET_LEVEL_CHUNK" to 0x26,
+        "SET_ENTITY_MOTION" to 0x67,
+        "SWING_ANIMATION" to 0x7B,
+        "PLAYER_LOOK_AT" to 0x48,
+        "PLAYER_ROTATION" to 0x4A,
+        "CHUNK_DATA" to 0x2E,
+        "BLOCK_UPDATE" to 0x08,
+        "BLOCK_EVENT" to 0x07,
+        "BLOCK_DESTRUCTION" to 0x05,
+        "TAB_LIST" to 0x7D,
+        "TAKE_ITEM" to 0x7F,
+        "LEVEL_PARTICLES" to 0x30,
+        "SOUND" to 0x77,
+        "ENTITY_SOUND" to 0x76,
+        "SET_OBJECTIVE" to 0x6C,
+        "SET_SCORE" to 0x70,
+        "SET_DISPLAY_OBJECTIVE" to 0x64,
+        "RESET_SCORE" to 0x50,
+        "SET_ACTION_BAR_TEXT" to 0x59,
+        "SET_TITLE_TEXT" to 0x74,
+        "SET_SUBTITLE_TEXT" to 0x72,
+        "HURT_ANIMATION" to 0x2B,
+        "SET_TITLES_ANIMATION" to 0x75,
+        "CLEAR_TITLES" to 0x0E,
+        "SET_CHUNK_CACHE_RADIUS" to 0x61,
+        "BLOCK_ENTITY_DATA" to 0x06,
+        "ACKNOWLEDGE_BLOCK_CHANGE" to 0x04,
+        "KEEP_ALIVE" to 0x2D,
+        "LOGIN" to 0x32,
+        "ABILITIES" to 0x41,
+        "PLAYER_REMOVE" to 0x46,
+        "PLAYER_INFO" to 0x47,
+        "SYNCHRONIZE_POSITION" to 0x49,
+        "CONTAINER_SET_CONTENT" to 0x12,
+        "CONTAINER_SET_SLOT" to 0x14,
+        "CONTAINER_SET_DATA" to 0x13,
+        "CONTAINER_CLOSE" to 0x11,
+        "OPEN_SCREEN" to 0x3C,
+        "MAP_DATA" to 0x34,
+        "SET_HELD_SLOT" to 0x6B,
+        "SET_CURSOR_ITEM" to 0x62,
+        "SET_PLAYER_INVENTORY" to 0x6E,
+        "SET_HEALTH" to 0x6A,
+        "SET_EXPERIENCE" to 0x69,
+        "RESPAWN" to 0x54,
+        "PLAYER_COMBAT_KILL" to 0x45,
+        "GAME_EVENT" to 0x27,
+        "SYSTEM_CHAT" to 0x7C,
+        "PLAYER_CHAT" to 0x42,
+        "SET_TIME" to 0x73,
+        "LIGHT_UPDATE" to 0x31,
+        "UPDATE_MOB_EFFECT" to 0x87,
+        "UPDATE_TAGS" to 0x89,
+        "REMOVE_MOB_EFFECT" to 0x4F,
+        "SET_ENTITY_DATA" to 0x65,
+        "SET_EQUIPMENT" to 0x68,
+        "UPDATE_ADVANCEMENTS" to 0x85,
+        "AWARD_STATS" to 0x03,
+        "MERCHANT_OFFERS" to 0x35,
+        "PLACE_GHOST_RECIPE" to 0x40,
+    )
+}

@@ -85,8 +85,37 @@ class TrackedEntity(val id: Int, val uuid: UUID, val type: Int) {
     var swingStartNanos: Long = 0L
         private set
 
-    fun swing(nowNanos: Long) {
+    /** Длительность взмаха в секундах: `swing_animation` приносит её в тиках. */
+    @Volatile
+    private var swingSeconds: Double = SWING_SECONDS
+
+    fun swing(nowNanos: Long, durationTicks: Int = 0) {
         swingStartNanos = nowNanos
+        swingSeconds = if (durationTicks > 0) durationTicks / 20.0 else SWING_SECONDS
+    }
+
+    /**
+     * Импульс из `set_entity_motion` (0x67): скорость в блоках за тик.
+     *
+     * Клиент не считает физику мобов, но короткое предсказание на два тика делает
+     * отбрасывание видимым сразу, а не через пакет перемещения. Следующий `move_entity_pos`
+     * всё равно поправит позицию, поэтому ошибка не накапливается.
+     */
+    fun applyMotion(vx: Double, vy: Double, vz: Double) {
+        if (vx.isNaN() || vy.isNaN() || vz.isNaN()) return
+        targetX += (vx * MOTION_PREDICTION_TICKS).coerceIn(-2.0, 2.0)
+        targetY += (vy * MOTION_PREDICTION_TICKS).coerceIn(-2.0, 2.0)
+        targetZ += (vz * MOTION_PREDICTION_TICKS).coerceIn(-2.0, 2.0)
+        movedDistance += kotlin.math.abs(vx) + kotlin.math.abs(vy) + kotlin.math.abs(vz)
+    }
+
+    /** Последний импульс: нужен проверкам без глаз. */
+    @Volatile
+    var lastMotion: Triple<Double, Double, Double> = Triple(0.0, 0.0, 0.0)
+        private set
+
+    fun rememberMotion(vx: Double, vy: Double, vz: Double) {
+        lastMotion = Triple(vx, vy, vz)
     }
 
     /**
@@ -123,7 +152,7 @@ class TrackedEntity(val id: Int, val uuid: UUID, val type: Int) {
     fun swingProgress(nowNanos: Long): Float {
         if (swingStartNanos == 0L) return 0f
         val age = (nowNanos - swingStartNanos) / 1_000_000_000.0
-        return (age / SWING_SECONDS).coerceIn(0.0, 1.0).toFloat()
+        return (age / swingSeconds).coerceIn(0.0, 1.0).toFloat()
     }
 
     /** Поля `Set Entity Data`: номер поля → значение. */
@@ -279,6 +308,11 @@ class EntityTracker(
     var movementPackets: Int = 0
         private set
 
+    /** Сколько импульсов (`set_entity_motion`) пришло: проверка без глаз. */
+    @Volatile
+    var motionPackets: Int = 0
+        private set
+
     /** Сколько пакетов связи (поводков) пришло: по нему видно, работает ли путь. */
     @Volatile
     var linkPackets: Int = 0
@@ -363,8 +397,41 @@ class EntityTracker(
                 return true
             }
 
+            Protocol777.Play.ENTITY_POSITION_SYNC -> {
+                runCatching { applyPositionSync(readEntityPositionSync(packet.body)) }
+                return true
+            }
+
             Protocol777.Play.TELEPORT_ENTITY -> {
-                runCatching { readTeleport(packet.body) }
+                runCatching { applyTeleport(readTeleportEntity(packet.body)) }
+                return true
+            }
+
+            Protocol777.Play.SET_ENTITY_MOTION -> {
+                runCatching {
+                    val motion = readEntityMotion(packet.body)
+                    entities[motion.id]?.apply {
+                        rememberMotion(motion.velocityX, motion.velocityY, motion.velocityZ)
+                        applyMotion(motion.velocityX, motion.velocityY, motion.velocityZ)
+                    }
+                    motionPackets++
+                    if (logEvents && motionPackets <= 5) {
+                        println(
+                            "Импульс: id=${motion.id} %.2f, %.2f, %.2f".format(
+                                motion.velocityX, motion.velocityY, motion.velocityZ,
+                            ),
+                        )
+                    }
+                }
+                return true
+            }
+
+            Protocol777.Play.SWING_ANIMATION -> {
+                // `swing_animation` (0x7B): id, рука, тип и длительность в тиках.
+                runCatching {
+                    val animation = readSwingAnimation(packet.body)
+                    entities[animation.id]?.swing(System.nanoTime(), animation.duration)
+                }
                 return true
             }
 
@@ -544,28 +611,41 @@ class EntityTracker(
      *
      * @see Relative: X=1, Y=2, Z=4, Y_ROT=8, X_ROT=16; DELTA_* касаются скорости.
      */
-    private fun readTeleport(body: ByteArray) {
-        val reader = ByteReader(body)
-        val id = reader.readVarInt()
-        val x = reader.readDouble()
-        val y = reader.readDouble()
-        val z = reader.readDouble()
-        reader.readDouble() // скорость X
-        reader.readDouble() // скорость Y
-        reader.readDouble() // скорость Z
-        val yaw = reader.readFloat()
-        val pitch = reader.readFloat()
-        val relatives = reader.readInt()
-
-        val entity = entities[id] ?: return
-        val nextX = if (relatives and RELATIVE_X != 0) entity.x + x else x
-        val nextY = if (relatives and RELATIVE_Y != 0) entity.y + y else y
-        val nextZ = if (relatives and RELATIVE_Z != 0) entity.z + z else z
-        val nextYaw = if (relatives and RELATIVE_YAW != 0) entity.yaw + yaw else yaw
-        val nextPitch = if (relatives and RELATIVE_PITCH != 0) entity.pitch + pitch else pitch
+    /**
+     * `teleport_entity` (0x80): применяет абсолютные или относительные поля.
+     *
+     * `Relative` — фиксированный int (не VarInt): так пишет `ClientboundTeleportEntityPacket`
+     * (`Relative.SET_STREAM_CODEC` = `ByteBufCodecs.INT`). Проверено javap.
+     */
+    private fun applyTeleport(teleport: TeleportPlacement) {
+        val entity = entities[teleport.id] ?: return
+        val relatives = teleport.relatives
+        val nextX = if (relatives and RELATIVE_X != 0) entity.x + teleport.x else teleport.x
+        val nextY = if (relatives and RELATIVE_Y != 0) entity.y + teleport.y else teleport.y
+        val nextZ = if (relatives and RELATIVE_Z != 0) entity.z + teleport.z else teleport.z
+        val nextYaw = if (relatives and RELATIVE_YAW != 0) entity.yaw + teleport.yaw else teleport.yaw
+        val nextPitch = if (relatives and RELATIVE_PITCH != 0) entity.pitch + teleport.pitch else teleport.pitch
         entity.place(nextX, nextY, nextZ)
         entity.look(nextYaw, nextPitch)
         movementPackets++
+        if (logEvents) {
+            println("Телепорт сущности: id=${teleport.id} → %.1f, %.1f, %.1f".format(nextX, nextY, nextZ))
+        }
+    }
+
+    /** `entity_position_sync` (0x23): конечная точка пути, углы и «на земле». */
+    private fun applyPositionSync(sync: PositionSync) {
+        val entity = entities[sync.id] ?: return
+        entity.place(sync.x, sync.y, sync.z)
+        entity.look(sync.yaw, sync.pitch)
+        movementPackets++
+        if (logEvents) {
+            println(
+                "Синхронизация позиции: id=${sync.id} → %.1f, %.1f, %.1f%s".format(
+                    sync.x, sync.y, sync.z, if (sync.stepped) " (шагами)" else "",
+                ),
+            )
+        }
     }
 
     /** `entity_look`: only the facing changed, angles are 1/256 of a turn. */
@@ -607,3 +687,11 @@ private const val VILLAGER_DATA_TYPE = 18
 
 /** Длительность взмаха рукой в секундах. */
 private const val SWING_SECONDS = 0.3
+
+/**
+ * На сколько тиков вперёд применяется импульс визуально.
+ *
+ * Ванильный клиент двигает сущность импульсом каждый тик; мы показываем два тика сразу,
+ * чтобы удар читался, а позиционные пакеты сервера затем поправляют цель.
+ */
+private const val MOTION_PREDICTION_TICKS = 2.0

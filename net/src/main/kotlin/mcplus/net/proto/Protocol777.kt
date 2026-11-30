@@ -121,7 +121,36 @@ object Protocol777 {
          * `85  0x55  minecraft:rotate_head`.
          */
         const val ROTATE_HEAD: Int = 0x55
-        const val TELEPORT_ENTITY: Int = 0x23
+
+        /**
+         * `entity_position_sync` (0x23): позиция по пути (`PositionPath`) и поворот.
+         *
+         * Раньше эта константа называлась `TELEPORT_ENTITY` и указывала на 0x23, хотя
+         * настоящий `teleport_entity` — 0x80. Из-за этого телепорты разбирались мусором.
+         */
+        const val ENTITY_POSITION_SYNC: Int = 0x23
+
+        /** `teleport_entity` (0x80): позиция, скорость, поворот и набор `Relative`. */
+        const val TELEPORT_ENTITY: Int = 0x80
+
+        /** `section_blocks_update` (0x56): пачка изменений блоков в одной секции. */
+        const val SECTION_BLOCKS_UPDATE: Int = 0x56
+
+        /** `forget_level_chunk` (0x26): сервер выгрузил чанк. */
+        const val FORGET_LEVEL_CHUNK: Int = 0x26
+
+        /** `set_entity_motion` (0x67): импульс сущности тремя short, делёнными на 8000. */
+        const val SET_ENTITY_MOTION: Int = 0x67
+
+        /** `swing_animation` (0x7B): взмах рукой с типом и длительностью. */
+        const val SWING_ANIMATION: Int = 0x7B
+
+        /** `player_look_at` (0x48): принудительно посмотреть в точку. */
+        const val PLAYER_LOOK_AT: Int = 0x48
+
+        /** `player_rotation` (0x4A): принудительный поворот камеры. */
+        const val PLAYER_ROTATION: Int = 0x4A
+
         const val CHUNK_DATA: Int = 0x2E
         const val BLOCK_UPDATE: Int = 0x08
         /** Событие блока: открыли сундук, взорвалась кровать, сыграли ноты. */

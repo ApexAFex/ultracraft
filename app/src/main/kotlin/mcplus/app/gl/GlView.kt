@@ -35,6 +35,9 @@ object GlView {
      */
     private const val PAINTING_VARIANT_FIELD = 9
 
+    /** Якорь `EntityAnchor.EYES` в `player_look_at`: смотреть от глаз, а не от ног. */
+    private const val ANCHOR_EYES = 1
+
     /** Тип поля метаданных «состояние блока»: у падающего блока и ТНТ это номер блока. */
     private const val BLOCK_STATE_TYPE = 14
 
@@ -388,6 +391,10 @@ private val POSE_FIELDS = listOf(
             // Counted on the reader thread: shows whether the server accepts our edits or
             // quietly puts the world back.
             val blockUpdates = java.util.concurrent.atomic.AtomicInteger()
+            val sectionUpdates = java.util.concurrent.atomic.AtomicInteger()
+            val forgottenChunks = java.util.concurrent.atomic.AtomicInteger()
+            /** Чанки, чьи меши надо удалить в потоке отрисовки (`forget_level_chunk`). */
+            val forgottenMeshes = java.util.concurrent.ConcurrentLinkedQueue<Pair<Int, Int>>()
             val lightUpdates = java.util.concurrent.atomic.AtomicInteger()
             val chunkFailures = java.util.concurrent.atomic.AtomicInteger()
 
@@ -461,7 +468,16 @@ private val POSE_FIELDS = listOf(
                             session?.releaseRiding()
                             println(
                                 "Измерение сменилось: ${info.dimensionName}, " +
-                                    "секций ${sectionCountRef.get()}, чанки забыты",
+                                    "секций ${sectionCountRef.get()}, чанки забыты, " +
+                                    "режим ${info.gameType}, портал ${info.portalCooldown}, " +
+                                    "смерть ${info.deathDimension ?: "—"}",
+                            )
+                        } else {
+                            println(
+                                "Возрождение: ${info.dimensionName}, режим ${info.gameType}, " +
+                                    "портал ${info.portalCooldown}, " +
+                                    "точка смерти ${info.deathDimension ?: "—"}" +
+                                    (info.deathDimension?.let { " (${info.deathX}, ${info.deathY}, ${info.deathZ})" } ?: ""),
                             )
                         }
                     }
@@ -519,6 +535,63 @@ private val POSE_FIELDS = listOf(
                             )
                         }
                         remeshAround(position.x, position.y, position.z)
+                    }
+                    return
+                }
+                if (packet.id == Protocol777.Play.SECTION_BLOCKS_UPDATE) {
+                    // `fill` и взрывы приходят не по одному блоку, а пачкой в секции.
+                    // Раньше такие изменения терялись: оставался старый блок, пока сервер
+                    // не пришлёт его ещё раз.
+                    sectionUpdates.incrementAndGet()
+                    runCatching { mcplus.net.readSectionBlocksUpdate(packet.body) }.getOrNull()?.let { update ->
+                        var changed = 0
+                        for (change in update.changes) {
+                            if (world.setBlock(change.x, change.y, change.z, change.state)) changed++
+                        }
+                        // Секция лежит в одном чанке; граничные клетки требуют соседей.
+                        val chunkX = update.sectionX
+                        val chunkZ = update.sectionZ
+                        pipeline.request(chunkX, chunkZ)
+                        var west = false
+                        var east = false
+                        var north = false
+                        var south = false
+                        for (change in update.changes) {
+                            when (change.x and 15) {
+                                0 -> west = true
+                                15 -> east = true
+                            }
+                            when (change.z and 15) {
+                                0 -> north = true
+                                15 -> south = true
+                            }
+                        }
+                        if (west) pipeline.request(chunkX - 1, chunkZ)
+                        if (east) pipeline.request(chunkX + 1, chunkZ)
+                        if (north) pipeline.request(chunkX, chunkZ - 1)
+                        if (south) pipeline.request(chunkX, chunkZ + 1)
+                        if (debug && blockUpdatesLogged.getAndIncrement() < 6) {
+                            println(
+                                "Пачка блоков: секция ($chunkX, ${update.sectionY}, $chunkZ), " +
+                                    "изменений ${update.changes.size}, применено $changed",
+                            )
+                        }
+                    }
+                    return
+                }
+                if (packet.id == Protocol777.Play.FORGET_LEVEL_CHUNK) {
+                    // Сервер выгрузил чанк: забываем и данные, и меш, иначе старые блоки
+                    // остаются в памяти и могут вернуться на экран при повторной загрузке.
+                    forgottenChunks.incrementAndGet()
+                    runCatching { mcplus.net.readForgetLevelChunk(packet.body) }.getOrNull()?.let { chunk ->
+                        if (world.removeChunk(chunk.x, chunk.z) != null) {
+                            // Меш удаляется в кадре: `handle` работает в сетевом потоке,
+                            // а GL-объекты можно трогать только в потоке отрисовки.
+                            forgottenMeshes += chunk.x to chunk.z
+                        }
+                        if (debug && forgottenChunks.get() <= 8) {
+                            println("Забыт чанк сервером: (${chunk.x}, ${chunk.z})")
+                        }
                     }
                     return
                 }
@@ -2272,6 +2345,45 @@ private val POSE_FIELDS = listOf(
                                 moveSender?.reset()
                             }
 
+                            // `player_look_at` (0x48): сервер приказывает посмотреть в точку
+                            // (`/tp ... facing`). Цель может быть точкой или сущностью.
+                            session?.pollLookRequest()?.let { request ->
+                                val target = if (request.atEntity) tracker.byId(request.entityId) else null
+                                val tx = target?.x ?: request.x
+                                val ty = (target?.y ?: request.y) +
+                                    if (request.toAnchor == ANCHOR_EYES) 1.62 else 0.0
+                                val tz = target?.z ?: request.z
+                                val eyeY = player.y + if (request.fromAnchor == ANCHOR_EYES) 1.62 else 0.0
+                                val dx = tx - player.x
+                                val dz = tz - player.z
+                                val horizontal = kotlin.math.hypot(dx, dz)
+                                val yaw = kotlin.math.atan2(dx, dz).toFloat()
+                                val pitch = kotlin.math.atan2(ty - eyeY, horizontal).toFloat()
+                                player.yaw = yaw
+                                player.pitch = pitch
+                                camera.yaw = yaw
+                                camera.pitch = pitch
+                                println("Взгляд в точку: %.1f, %.1f".format(
+                                    Math.toDegrees(yaw.toDouble()), Math.toDegrees(pitch.toDouble()),
+                                ))
+                            }
+
+                            // `player_rotation` (0x4A): поворот камеры, абсолютный или
+                            // относительный. Углы протокола: yaw 0 — на +Z, +90 — на -X.
+                            session?.pollRotationRequest()?.let { rotation ->
+                                val currentYaw = -Math.toDegrees(camera.yaw.toDouble()).toFloat()
+                                val currentPitch = -Math.toDegrees(camera.pitch.toDouble()).toFloat()
+                                val nextYaw = if (rotation.relativeYaw) currentYaw + rotation.yaw else rotation.yaw
+                                val nextPitch = if (rotation.relativePitch) currentPitch + rotation.pitch else rotation.pitch
+                                val yaw = Math.toRadians(-nextYaw.toDouble()).toFloat()
+                                val pitch = Math.toRadians(-nextPitch.toDouble()).toFloat()
+                                player.yaw = yaw
+                                player.pitch = pitch
+                                camera.yaw = yaw
+                                camera.pitch = pitch
+                                println("Поворот камеры: %.1f, %.1f".format(nextYaw, nextPitch))
+                            }
+
                             // Mining advances on server ticks, like vanilla: pick the block under
                             // the crosshair and hold. The server counts its own progress and
                             // breaks the block when it reaches one, so the loop ends when the
@@ -2917,6 +3029,12 @@ private val POSE_FIELDS = listOf(
                                 if (water) sound.play("block.water.ambient", player.x, player.y, player.z)
                                 if (fire) sound.play("block.fire.ambient", player.x, player.y, player.z)
                             }
+                        }
+
+                        // Сервер выгрузил чанки: убираем их меши здесь, в потоке отрисовки.
+                        while (true) {
+                            val forgotten = forgottenMeshes.poll() ?: break
+                            renderer.removeChunk(forgotten.first, forgotten.second)
                         }
 
                         // Дальние чанки выгружаются: иначе память растёт всю игру.

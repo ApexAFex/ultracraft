@@ -964,6 +964,8 @@ private fun windowCommand(args: List<String>) {
     var startBook = false
     /** Печатать каждое проигранное событие звука (`--sound-log`). */
     var soundLog = false
+    /** Печатать отчёт: сколько раз пришёл каждый play-пакет (`--protocol-report`). */
+    var protocolReport = false
     /** Идти вперёд всё время (`--walk`): второй клиент для проверки чужих шагов. */
     var walkForever = false
     /** Нарисовать пробные поршни перед камерой (--piston): сервер их не выдвигает. */
@@ -995,6 +997,7 @@ private fun windowCommand(args: List<String>) {
             "--piston" -> pistonDemo = true
             "--map" -> mapDemo = true
             "--sound-log" -> soundLog = true
+            "--protocol-report" -> protocolReport = true
             "--tab" -> showTab = true
             "--advancements" -> startAdvancements = true
             "--track" -> trackAtStart = true
@@ -1192,6 +1195,8 @@ private fun windowCommand(args: List<String>) {
             world.rawChunks(),
         )
         println("Кэш мира: $savedChunks чанков ($dimension)")
+
+        if (protocolReport) println(it.packetReport())
     println("Карт получено: ${session?.maps?.size ?: 0}")
 
         val closedByServer = it.closedByServer

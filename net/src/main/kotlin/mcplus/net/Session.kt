@@ -185,9 +185,49 @@ class Session internal constructor(
         newest
     }
 
+    /**
+     * Принудительный взгляд: `player_look_at` (0x48) и `player_rotation` (0x4A).
+     *
+     * Оба пакета управляют камерой игрока, а не сущностями, поэтому живут здесь: сеть
+     * кладёт последний запрос, игровой поток забирает его и поворачивает камеру.
+     */
+    private val lookRequests = java.util.ArrayDeque<PlayerLookAt>()
+    private val rotationRequests = java.util.ArrayDeque<PlayerRotationPacket>()
+
+    fun pollLookRequest(): PlayerLookAt? = synchronized(lookRequests) {
+        val newest = lookRequests.peekLast()
+        lookRequests.clear()
+        newest
+    }
+
+    fun pollRotationRequest(): PlayerRotationPacket? = synchronized(rotationRequests) {
+        val newest = rotationRequests.peekLast()
+        rotationRequests.clear()
+        newest
+    }
+
+    /** Сколько раз пришёл каждый клиентский play-пакет: по нему строится отчёт. */
+    private val packetCounts = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
+    fun packetReport(): String {
+        val counts = packetCounts.entries.sortedBy { it.key }
+        val missing = (0..143).filter { !packetCounts.containsKey(it) }
+        return buildString {
+            appendLine(
+                "Пакеты play за сессию: ${counts.sumOf { it.value }} всего, " +
+                    "${counts.size} разных id",
+            )
+            for ((id, count) in counts) {
+                appendLine("  0x%02X  %6d".format(id, count))
+            }
+            appendLine("Не приходили (${missing.size}): " + missing.joinToString(" ") { "0x%02X".format(it) })
+        }
+    }
+
     fun receive(): Packet {
         while (true) {
             val packet = connection.receive()
+            packetCounts.merge(packet.id, 1, Int::plus)
             log("<- PLAY 0x${packet.id.toString(16)} (${packet.body.size} байт)" + packet.body.hexIfSmall())
 
             when (packet.id) {
@@ -386,6 +426,16 @@ class Session internal constructor(
                     scoreboard.onPacket(packet.id, packet.body)
 
                 Protocol777.Play.SYNCHRONIZE_POSITION -> confirmTeleport(packet)
+
+                Protocol777.Play.PLAYER_LOOK_AT ->
+                    runCatching { readPlayerLookAt(packet.body) }.onSuccess {
+                        synchronized(lookRequests) { lookRequests.clear(); lookRequests.addLast(it) }
+                    }
+
+                Protocol777.Play.PLAYER_ROTATION ->
+                    runCatching { readPlayerRotation(packet.body) }.onSuccess {
+                        synchronized(rotationRequests) { rotationRequests.clear(); rotationRequests.addLast(it) }
+                    }
 
                 Protocol777.Play.DISCONNECT ->
                     throw ServerDisconnectException(decodeReason(packet.body))
