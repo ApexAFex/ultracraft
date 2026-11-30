@@ -46,6 +46,14 @@ class ParserFuzzTest {
         "readPing" to { readPing(it) },
         "readCookieRequest" to { readCookieRequest(it) },
         "readStoreCookie" to { readStoreCookie(it) },
+        "readInitializeBorder" to { readInitializeBorder(it) },
+        "readBorderCenter" to { readBorderCenter(it) },
+        "readBorderLerpSize" to { readBorderLerpSize(it) },
+        "readBorderSize" to { readBorderSize(it) },
+        "readBorderWarningDelay" to { readBorderWarningDelay(it) },
+        "readBorderWarningDistance" to { readBorderWarningDistance(it) },
+        "readRecipeBookRemove" to { readRecipeBookRemove(it) },
+        "readRecipeBookSettings" to { readRecipeBookSettings(it) },
     )
 
     @Test
@@ -89,4 +97,5 @@ class ParserFuzzTest {
         assertTrue(accepted <= 6, "Пустое тело приняли $accepted разборщиков")
     }
 }
+
 

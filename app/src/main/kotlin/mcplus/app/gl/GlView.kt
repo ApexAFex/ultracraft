@@ -4514,6 +4514,26 @@ private val POSE_FIELDS = listOf(
                                 )
                             }
                         }
+                        // Граница мира: четыре тонкие стены цвета ванильной полосы.
+                        session?.border?.let { border ->
+                            if (border.size in 1.0..4096.0) {
+                                val layer = atlas.layerFor("white_wool", TextureAtlas.Kind.SIDE)
+                                val half = border.size / 2.0
+                                val baseY = player.y - 40.0
+                                fun wall(x: Double, z: Double, sx: Float, sz: Float) {
+                                    cubes += Renderer.BlockCube(
+                                        x, baseY + 120.0, z, 1f,
+                                        layer, layer, layer,
+                                        red = 0.35f, green = 0.55f, blue = 1f,
+                                        sizeX = sx, sizeY = 240f, sizeZ = sz,
+                                    )
+                                }
+                                wall(border.centerX - half, border.centerZ, 0.25f, border.size.toFloat())
+                                wall(border.centerX + half, border.centerZ, 0.25f, border.size.toFloat())
+                                wall(border.centerX, border.centerZ - half, border.size.toFloat(), 0.25f)
+                                wall(border.centerX, border.centerZ + half, border.size.toFloat(), 0.25f)
+                            }
+                        }
                         // Выпавшие предметы и сферы опыта — мини-кубами настоящих блоков.
                         if (cubes.isNotEmpty()) renderer.drawBlockCubes(camera, cubes)
                         // Подбор: иконка предмета летит от места подбора к игроку и тает.
@@ -5063,6 +5083,7 @@ private val POSE_FIELDS = listOf(
                                     "Режим: ${session?.joinResult?.joinGame?.gameModeName ?: "?"}",
                                     "Мир: minecraft:${dimensionRef.get()}",
                                     "Сервер: ${session?.serverBrand ?: "?"}",
+                                    "Граница: ${session?.border?.size ?: 0.0}",
                                     "Чанк: ${kotlin.math.floor(player.x).toInt() shr 4}, ${kotlin.math.floor(player.z).toInt() shr 4}",
                                     // Транспорт в отладке: по нему видно, что мы «приклеены»
                                     // к сущности, а не просто стоим на её месте.
@@ -5807,6 +5828,7 @@ private data class DemoMob(
     val profession: String = "",
     val level: Int = 0,
 )
+
 
 
 

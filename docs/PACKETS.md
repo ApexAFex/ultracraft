@@ -52,7 +52,7 @@
 | 0x29 | `game_test_highlight_pos` | ⬜ | 1-23 | подсветка теста |
 | 0x2A | `mount_screen_open` | ⬜ | 1-12 | экран лошади/ламы |
 | 0x2B | `hurt_animation` | ✅ | — | разобран |
-| 0x2C | `initialize_border` | ⬜ | 1-05 | граница мира |
+| 0x2C | `initialize_border` | ✅ | — | разобран и применён |
 | 0x2D | `keep_alive` | ✅ | — | разобран |
 | 0x2E | `level_chunk_with_light` | ✅ | — | разобран |
 | 0x2F | `level_event` | ✅ | — | разобран |
@@ -84,8 +84,8 @@
 | 0x49 | `player_position` | ✅ | — | разобран |
 | 0x4A | `player_rotation` | ✅ | — | живой лог «Поворот камеры: 90,0» |
 | 0x4B | `recipe_book_add` | ✅ | — | разобран |
-| 0x4C | `recipe_book_remove` | ⬜ | 1-19 | удаление рецепта |
-| 0x4D | `recipe_book_settings` | ⬜ | 1-19 | настройки книги рецептов |
+| 0x4C | `recipe_book_remove` | ✅ | — | разобран и применён |
+| 0x4D | `recipe_book_settings` | ✅ | — | разобран и применён |
 | 0x4E | `remove_entities` | ✅ | — | разобран |
 | 0x4F | `remove_mob_effect` | ✅ | — | разобран |
 | 0x50 | `reset_score` | ✅ | — | разобран |
@@ -98,11 +98,11 @@
 | 0x57 | `select_advancements_tab` | ⬜ | 1-19 | выбрать вкладку достижений |
 | 0x58 | `server_data` | ⬜ | 1-15 | данные сервера (MOTD, иконка) |
 | 0x59 | `set_action_bar_text` | ✅ | — | разобран |
-| 0x5A | `set_border_center` | ⬜ | 1-05 | центр границы мира |
-| 0x5B | `set_border_lerp_size` | ⬜ | 1-05 | плавный размер границы |
-| 0x5C | `set_border_size` | ⬜ | 1-05 | размер границы |
-| 0x5D | `set_border_warning_delay` | ⬜ | 1-05 | задержка предупреждения |
-| 0x5E | `set_border_warning_distance` | ⬜ | 1-05 | дистанция предупреждения |
+| 0x5A | `set_border_center` | ✅ | — | разобран и применён |
+| 0x5B | `set_border_lerp_size` | ✅ | — | разобран и применён |
+| 0x5C | `set_border_size` | ✅ | — | разобран и применён |
+| 0x5D | `set_border_warning_delay` | ✅ | — | разобран и применён |
+| 0x5E | `set_border_warning_distance` | ✅ | — | разобран и применён |
 | 0x5F | `set_camera` | ⬜ | 1-20 | камера наблюдателя |
 | 0x60 | `set_chunk_cache_center` | ⬜ | 0-01 | центр кеша чанков (признак смены мира) |
 | 0x61 | `set_chunk_cache_radius` | ✅ | — | разобран |
@@ -153,7 +153,8 @@
 | 0x8E | `clear_dialog` | ⬜ | 1-07 | закрыть диалог |
 | 0x8F | `show_dialog` | ⬜ | 1-07 | показать диалог |
 
-Итого: 144 пакета — ✅ 88, 🟡 4, ⬜ 52.
+Итого: 144 пакета — ✅ 96, 🟡 4, ⬜ 44.
+
 
 
 

@@ -223,6 +223,19 @@ class Session internal constructor(
     var lastBlockAck: Int = -1
         private set
 
+    /** Граница мира (`initialize_border` и `set_border_*`). */
+    @Volatile
+    var border: BorderState? = null
+        private set
+
+    /** Настройки книги рецептов (`recipe_book_settings`). */
+    @Volatile
+    var recipeSettings: RecipeBookSettings? = null
+        private set
+
+    /** Текущая граница или значения по умолчанию, пока сервер не прислал инициализацию. */
+    private fun currentBorder(): BorderState = border ?: BorderState(0.0, 0.0, 29_999_984.0)
+
     /** Бренд сервера из `custom_payload: minecraft:brand` (или `?`). */
     @Volatile
     var serverBrand: String = "?"
@@ -594,6 +607,40 @@ class Session internal constructor(
                         lastCombatKill = it.message
                         it.message?.let { message -> chat.add(message) }
                     }
+
+                Protocol777.Play.INITIALIZE_BORDER ->
+                    runCatching { readInitializeBorder(packet.body) }.onSuccess { border = it }
+
+                Protocol777.Play.SET_BORDER_CENTER ->
+                    runCatching { readBorderCenter(packet.body) }.onSuccess { (x, z) ->
+                        border?.let { border = it.copy(centerX = x, centerZ = z) }
+                    }
+
+                Protocol777.Play.SET_BORDER_LERP_SIZE ->
+                    runCatching { readBorderLerpSize(packet.body) }.onSuccess { (_, size, lerp) ->
+                        border?.let { border = it.copy(size = size, lerpTicks = lerp) }
+                    }
+
+                Protocol777.Play.SET_BORDER_SIZE ->
+                    runCatching { readBorderSize(packet.body) }.onSuccess { size ->
+                        border?.let { border = it.copy(size = size) }
+                    }
+
+                Protocol777.Play.SET_BORDER_WARNING_DELAY ->
+                    runCatching { readBorderWarningDelay(packet.body) }.onSuccess { delay ->
+                        border?.let { border = it.copy(warningTime = delay) }
+                    }
+
+                Protocol777.Play.SET_BORDER_WARNING_DISTANCE ->
+                    runCatching { readBorderWarningDistance(packet.body) }.onSuccess { distance ->
+                        border?.let { border = it.copy(warningBlocks = distance) }
+                    }
+
+                Protocol777.Play.RECIPE_BOOK_REMOVE ->
+                    runCatching { readRecipeBookRemove(packet.body) }.onSuccess { ids -> recipes.remove(ids) }
+
+                Protocol777.Play.RECIPE_BOOK_SETTINGS ->
+                    runCatching { readRecipeBookSettings(packet.body) }.onSuccess { recipeSettings = it }
 
                 Protocol777.Play.DISCONNECT ->
                     throw ServerDisconnectException(decodeReason(packet.body))
@@ -1109,4 +1156,6 @@ private fun ByteArray.hexIfSmall(): String =
 
 /** Больше пассажиров на одном транспорте не бывает. */
 private const val MAX_PASSENGERS = 64
+
+
 

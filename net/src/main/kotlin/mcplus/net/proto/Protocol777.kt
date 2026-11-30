@@ -70,6 +70,17 @@ object Protocol777 {
     }
 
     object Play {
+        /** Граница мира: инициализация (0x2C) и изменения (0x5A–0x5E). */
+        const val INITIALIZE_BORDER: Int = 0x2C
+        const val SET_BORDER_CENTER: Int = 0x5A
+        const val SET_BORDER_LERP_SIZE: Int = 0x5B
+        const val SET_BORDER_SIZE: Int = 0x5C
+        const val SET_BORDER_WARNING_DELAY: Int = 0x5D
+        const val SET_BORDER_WARNING_DISTANCE: Int = 0x5E
+
+        /** Книга рецептов: удаление рецепта (0x4C) и настройки (0x4D). */
+        const val RECIPE_BOOK_REMOVE: Int = 0x4C
+        const val RECIPE_BOOK_SETTINGS: Int = 0x4D
         /** `custom_payload` (0x18): канал плагина и данные. */
         const val CUSTOM_PAYLOAD: Int = 0x18
 
@@ -334,6 +345,7 @@ object Protocol777 {
         const val PLAYER_COMMAND: Int = 0x2A
     }
 }
+
 
 
 

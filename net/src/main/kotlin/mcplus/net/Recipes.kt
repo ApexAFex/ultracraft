@@ -1,4 +1,4 @@
-package mcplus.net
+﻿package mcplus.net
 
 import mcplus.net.proto.Protocol777
 import mcplus.protocol.ByteReader
@@ -36,6 +36,11 @@ class RecipeBook {
     private val recipes = LinkedHashMap<Int, Recipe>()
 
     val size: Int get() = recipes.size
+
+    /** Убирает рецепты, которые сервер снял (`recipe_book_remove`). */
+    fun remove(ids: Collection<Int>) {
+        for (id in ids) recipes.remove(id)
+    }
 
     fun all(): List<Recipe> = recipes.values.toList()
 
@@ -370,3 +375,4 @@ private const val MAX_VARIANTS = 64
 
 /** Имя тега или станции — короткая строка вида `minecraft:planks`. */
 private const val MAX_IDENTIFIER_BYTES = 256
+
