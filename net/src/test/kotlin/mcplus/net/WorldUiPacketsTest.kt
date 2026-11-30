@@ -1,4 +1,4 @@
-﻿package mcplus.net
+package mcplus.net
 
 import mcplus.protocol.ByteWriter
 import kotlin.test.Test
@@ -38,6 +38,23 @@ class WorldUiPacketsTest {
         assertEquals(7.5, readBorderSize(ByteWriter().writeDouble(7.5).toByteArray()))
         assertEquals(3, readBorderWarningDelay(ByteWriter().writeVarInt(3).toByteArray()))
         assertEquals(9, readBorderWarningDistance(ByteWriter().writeVarInt(9).toByteArray()))
+    }
+
+    @Test
+    fun `select advancements tab reads identifier`() {
+        val body = ByteWriter().writeString("minecraft:story/root").toByteArray()
+        assertEquals("minecraft:story/root", readSelectAdvancementsTab(body))
+    }
+
+    @Test
+    fun `tag query reads transaction and nbt`() {
+        val body = ByteWriter()
+            .writeVarInt(5)
+            .writeByte(10).writeByte(0) // пустой compound без имени корня
+            .toByteArray()
+        val query = readTagQuery(body)
+        assertEquals(5, query.transactionId)
+        assertTrue(query.tag is mcplus.protocol.nbt.NbtCompound)
     }
 
     @Test

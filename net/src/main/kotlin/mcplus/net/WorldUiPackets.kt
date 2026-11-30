@@ -1,4 +1,4 @@
-﻿package mcplus.net
+package mcplus.net
 
 import mcplus.protocol.ByteReader
 
@@ -65,6 +65,19 @@ data class RecipeBookSettings(
     val smokerOpen: Boolean,
     val smokerFiltering: Boolean,
 )
+
+/** `select_advancements_tab` (0x57): идентификатор вкладки. */
+fun readSelectAdvancementsTab(body: ByteArray): String = ByteReader(body).readString()
+
+/** `tag_query` (0x7E): номер транзакции и NBT-тег набора. */
+data class TagQuery(val transactionId: Int, val tag: mcplus.protocol.nbt.NbtTag)
+
+fun readTagQuery(body: ByteArray): TagQuery {
+    val reader = ByteReader(body)
+    val transactionId = reader.readVarInt()
+    val tag = mcplus.protocol.nbt.NbtReader.read(reader)
+    return TagQuery(transactionId, tag)
+}
 
 fun readRecipeBookSettings(body: ByteArray): RecipeBookSettings {
     val reader = ByteReader(body)

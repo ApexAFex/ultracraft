@@ -233,6 +233,16 @@ class Session internal constructor(
     var recipeSettings: RecipeBookSettings? = null
         private set
 
+    /** Вкладка достижений из `select_advancements_tab` (или null). */
+    @Volatile
+    var selectedAdvancementsTab: String? = null
+        private set
+
+    /** Последний запрос тегов (`tag_query`). */
+    @Volatile
+    var lastTagQuery: TagQuery? = null
+        private set
+
     /** Текущая граница или значения по умолчанию, пока сервер не прислал инициализацию. */
     private fun currentBorder(): BorderState = border ?: BorderState(0.0, 0.0, 29_999_984.0)
 
@@ -689,6 +699,12 @@ class Session internal constructor(
 
                 Protocol777.Play.RECIPE_BOOK_SETTINGS ->
                     runCatching { readRecipeBookSettings(packet.body) }.onSuccess { recipeSettings = it }
+
+                Protocol777.Play.SELECT_ADVANCEMENTS_TAB ->
+                    runCatching { selectedAdvancementsTab = readSelectAdvancementsTab(packet.body) }
+
+                Protocol777.Play.TAG_QUERY ->
+                    runCatching { lastTagQuery = readTagQuery(packet.body) }
 
                 Protocol777.Play.POST_EFFECTS -> {
                     if (seenDebug.add(packet.id)) {
