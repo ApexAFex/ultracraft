@@ -161,7 +161,7 @@ class Hud(
             ),
             TextRenderer.ScreenLabel(
                 button.centreX - (text?.textWidth(hint, s * 0.7f) ?: 0f) / 2f,
-                button.bottom + 8f * s,
+                quit.bottom + 8f * s,
                 hint,
                 s * 0.7f,
             ),
@@ -2219,6 +2219,7 @@ fun attackCooldown(elapsedNanos: Long): Float {
     if (elapsedNanos < 0L) return 1f
     return (elapsedNanos / 500_000_000.0).coerceIn(0.0, 1.0).toFloat()
 }
+
 
 
 
