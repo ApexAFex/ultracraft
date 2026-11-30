@@ -71,7 +71,7 @@
 | 0x3C | `open_screen` | ✅ | — | разобран |
 | 0x3D | `open_sign_editor` | ⬜ | 1-13 | редактор таблички |
 | 0x3E | `ping` | ✅ | — | ответ `pong` с тем же номером |
-| 0x3F | `pong_response` | ⬜ | 1-21 | ответ на замер |
+| 0x3F | `pong_response` | ✅ | — | ответ на наш ping; своих ping не шлём |
 | 0x40 | `place_ghost_recipe` | ✅ | — | разобран |
 | 0x41 | `player_abilities` | ✅ | — | разобран |
 | 0x42 | `player_chat` | ✅ | — | разобран |
@@ -95,7 +95,7 @@
 | 0x54 | `respawn` | ✅ | — | разобран |
 | 0x55 | `rotate_head` | ✅ | — | разобран |
 | 0x56 | `section_blocks_update` | ✅ | — | живой `fill`: 91 и 30 блоков применены |
-| 0x57 | `select_advancements_tab` | ⬜ | 1-19 | выбрать вкладку достижений |
+| 0x57 | `select_advancements_tab` | ⬜ | 1-19b | выбрать вкладку достижений |
 | 0x58 | `server_data` | ⬜ | 1-15 | данные сервера (MOTD, иконка) |
 | 0x59 | `set_action_bar_text` | ✅ | — | разобран |
 | 0x5A | `set_border_center` | ✅ | — | разобран и применён |
@@ -128,13 +128,13 @@
 | 0x75 | `set_titles_animation` | ✅ | — | разобран |
 | 0x76 | `sound_entity` | ✅ | — | разобран |
 | 0x77 | `sound` | ✅ | — | разобран |
-| 0x78 | `start_configuration` | ⬜ | 1-21 | перезапуск фазы конфигурации |
+| 0x78 | `start_configuration` | ⬜ | 1-21b | перезапуск фазы конфигурации |
 | 0x79 | `stop_sound` | ⬜ | 1-15 | остановить звук |
-| 0x7A | `store_cookie` | ⬜ | 1-21 | сохранить cookie |
+| 0x7A | `store_cookie` | ✅ | — | cookie сохраняется |
 | 0x7B | `swing_animation` | ✅ | — | разобран тестом; вживую пакет не наблюдался |
 | 0x7C | `system_chat` | ✅ | — | разобран |
 | 0x7D | `tab_list` | ✅ | — | разобран |
-| 0x7E | `tag_query` | ⬜ | 1-21 | запрос набора |
+| 0x7E | `tag_query` | ⬜ | 1-21b | запрос набора |
 | 0x7F | `take_item_entity` | ✅ | — | разобран |
 | 0x80 | `teleport_entity` | ✅ | — | разобран тестом; вживую сервер шлёт 0x23 |
 | 0x81 | `test_instance_block_status` | ✅ | — | осознанно игнорируется (1-23) |
@@ -144,7 +144,7 @@
 | 0x85 | `update_advancements` | ✅ | — | разобран |
 | 0x86 | `update_attributes` | ✅ | — | скорость движения (здоровье/атака — долг) |
 | 0x87 | `update_mob_effect` | ✅ | — | разобран |
-| 0x88 | `update_recipes` | ⬜ | 1-19 | обновление рецептов |
+| 0x88 | `update_recipes` | ⬜ | 1-19b | обновление рецептов |
 | 0x89 | `update_tags` | ✅ | — | разобран |
 | 0x8A | `projectile_power` | ⬜ | 1-20 | сила снаряда |
 | 0x8B | `custom_report_details` | ⬜ | 1-15 | детали отчёта о чате |
@@ -153,7 +153,9 @@
 | 0x8E | `clear_dialog` | ⬜ | 1-07 | закрыть диалог |
 | 0x8F | `show_dialog` | ⬜ | 1-07 | показать диалог |
 
-Итого: 144 пакета — ✅ 106, 🟡 4, ⬜ 34.
+Итого: 144 пакета — ✅ 108, 🟡 4, ⬜ 32.
+
+
 
 
 
