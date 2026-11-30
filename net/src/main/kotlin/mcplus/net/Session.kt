@@ -254,6 +254,46 @@ class Session internal constructor(
     var lastCombatDuration: Int = -1
         private set
 
+    /**
+     * Каталог для золотых тел пакетов (`--packet-dump`).
+     *
+     * Пишет hex тела каждого выбранного пакета: из этих файлов потом собираются тестовые
+     * фикстуры, чтобы раскладка проверялась на настоящих байтах сервера.
+     */
+    @Volatile
+    var packetDumpDir: java.io.File? = null
+
+    private val dumpCounter = java.util.concurrent.atomic.AtomicInteger()
+
+    private val dumpIds = setOf(
+        Protocol777.Play.RESPAWN,
+        Protocol777.Play.TELEPORT_ENTITY,
+        Protocol777.Play.ENTITY_POSITION_SYNC,
+        Protocol777.Play.SECTION_BLOCKS_UPDATE,
+        Protocol777.Play.FORGET_LEVEL_CHUNK,
+        Protocol777.Play.SET_ENTITY_MOTION,
+        Protocol777.Play.SWING_ANIMATION,
+        Protocol777.Play.PLAYER_LOOK_AT,
+        Protocol777.Play.PLAYER_ROTATION,
+        Protocol777.Play.ACKNOWLEDGE_BLOCK_CHANGE,
+        Protocol777.Play.CUSTOM_PAYLOAD,
+        Protocol777.Play.INITIALIZE_BORDER,
+        Protocol777.Play.SET_BORDER_SIZE,
+        Protocol777.Play.PLAYER_COMBAT_KILL,
+    )
+
+    private fun dump(packet: Packet) {
+        val dir = packetDumpDir ?: return
+        if (packet.id !in dumpIds) return
+        runCatching {
+            dir.mkdirs()
+            val name = "%02x-%04d.hex".format(packet.id, dumpCounter.incrementAndGet())
+            java.io.File(dir, name).writeText(
+                packet.body.joinToString("") { "%02x".format(it) },
+            )
+        }
+    }
+
     /** Отправляет `minecraft:brand`: так делает ванильный клиент при входе. */
     fun sendBrand(name: String = "ultracraft") {
         val payload = ByteWriter().writeString(name).toByteArray()
@@ -320,6 +360,7 @@ class Session internal constructor(
         while (true) {
             val packet = connection.receive()
             packetCounts.merge(packet.id, 1, Int::plus)
+            dump(packet)
             log("<- PLAY 0x${packet.id.toString(16)} (${packet.body.size} байт)" + packet.body.hexIfSmall())
 
             when (packet.id) {
@@ -1156,6 +1197,7 @@ private fun ByteArray.hexIfSmall(): String =
 
 /** Больше пассажиров на одном транспорте не бывает. */
 private const val MAX_PASSENGERS = 64
+
 
 
 

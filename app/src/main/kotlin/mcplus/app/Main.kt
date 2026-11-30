@@ -966,6 +966,8 @@ private fun windowCommand(args: List<String>) {
     var soundLog = false
     /** Печатать отчёт: сколько раз пришёл каждый play-пакет (`--protocol-report`). */
     var protocolReport = false
+    /** Каталог для золотых тел пакетов (`--packet-dump`). */
+    var packetDumpDir: String? = null
     /** Идти вперёд всё время (`--walk`): второй клиент для проверки чужих шагов. */
     var walkForever = false
     /** Нарисовать пробные поршни перед камерой (--piston): сервер их не выдвигает. */
@@ -998,6 +1000,7 @@ private fun windowCommand(args: List<String>) {
             "--map" -> mapDemo = true
             "--sound-log" -> soundLog = true
             "--protocol-report" -> protocolReport = true
+            "--packet-dump" -> packetDumpDir = args.getOrNull(++index) ?: fail("--packet-dump ждёт каталог")
             "--tab" -> showTab = true
             "--advancements" -> startAdvancements = true
             "--track" -> trackAtStart = true
@@ -1128,6 +1131,7 @@ private fun windowCommand(args: List<String>) {
         if (seeded > 0) println("Из кэша мира: $seeded чанков")
 
         println("Профиль: ${it.joinResult.profile.name} (${it.joinResult.profile.uuid})")
+        packetDumpDir?.let { dir -> it.packetDumpDir = java.io.File(dir) }
 
         GlView.run(
             world = world,
@@ -1848,3 +1852,5 @@ private fun printVersion() {
     println("ultracraft (майн+) — клиент Java Edition для протокола " + mcplus.net.proto.Protocol777.PROTOCOL_VERSION)
     println("Java: " + System.getProperty("java.version") + ", " + System.getProperty("os.name"))
 }
+
+
