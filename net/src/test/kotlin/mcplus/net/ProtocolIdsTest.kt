@@ -1,4 +1,4 @@
-﻿package mcplus.net
+package mcplus.net
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,10 +36,11 @@ class ProtocolIdsTest {
             "ACKNOWLEDGE_BLOCK_CHANGE" to "block_changed_ack",
             "ABILITIES" to "player_abilities",
             "PLAYER_INFO" to "player_info_update",
+            "LOW_DISK_WARNING" to "low_disk_space_warning",
         )
 
         val expected = expectedConstants()
-        assertEquals(85, expected.size, "Клиентских констант должно быть 85")
+        assertEquals(92, expected.size, "Клиентских констант должно быть 92")
         val seen = HashMap<Int, String>()
         for ((constant, id) in expected) {
             val packet = table[id] ?: fail("$constant: id 0x${id.toString(16)} нет в таблице")
@@ -159,6 +160,15 @@ class ProtocolIdsTest {
         "DAMAGE_EVENT" to 0x19,
         "UPDATE_ATTRIBUTES" to 0x86,
         "SET_PLAYER_TEAM" to 0x6F,
+        "CUSTOM_PAYLOAD" to 0x18,
+        "PING" to 0x3E,
+        "COOKIE_REQUEST" to 0x15,
+        "STORE_COOKIE" to 0x7A,
+        "LOW_DISK_WARNING" to 0x33,
+        "PLAYER_COMBAT_END" to 0x43,
+        "PLAYER_COMBAT_ENTER" to 0x44,
     )
 }
+
+
 

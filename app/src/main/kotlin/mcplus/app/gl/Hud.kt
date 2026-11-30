@@ -102,7 +102,7 @@ class Hud(
     }
 
     /** Экран смерти: затемнение, заголовок и кнопка возрождения. */
-    fun drawDeathScreen(where: String? = null, worldName: String? = null) {
+    fun drawDeathScreen(where: String? = null, worldName: String? = null, cause: String? = null) {
         val s = HudLayout.scale(height).toFloat()
         renderer.begin()
         renderer.rect(0f, 0f, width.toFloat(), height.toFloat(), 0x300000, 0.65f)
@@ -136,6 +136,13 @@ class Hud(
                 worldName ?: "",
                 s * 0.7f,
                 0x9FB8D0,
+            ),
+            TextRenderer.ScreenLabel(
+                (width - (text?.textWidth(cause ?: "", s * 0.7f) ?: 0f)) / 2f,
+                height * 0.30f + 58f * s,
+                cause ?: "",
+                s * 0.7f,
+                0xC08080,
             ),
             TextRenderer.ScreenLabel(
                 button.centreX - (text?.textWidth(respawn, s) ?: 0f) / 2f,
@@ -2200,4 +2207,5 @@ fun attackCooldown(elapsedNanos: Long): Float {
     if (elapsedNanos < 0L) return 1f
     return (elapsedNanos / 500_000_000.0).coerceIn(0.0, 1.0).toFloat()
 }
+
 

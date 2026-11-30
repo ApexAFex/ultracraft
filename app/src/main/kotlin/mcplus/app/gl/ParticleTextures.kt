@@ -1,4 +1,4 @@
-package mcplus.app.gl
+﻿package mcplus.app.gl
 
 /**
  * Какие файлы из `textures/particle` рисуют каждый тип частиц.
@@ -13,6 +13,10 @@ object ParticleTextures {
 
     /** Какие картинки нужны типу частицы. */
     fun filesFor(name: String): List<String> = when (name) {
+        // Эти частицы рисуются текстурой блока или предмета, а не спрайтом частицы.
+        "block", "block_marker", "item", "item_slime", "item_cobweb", "item_snowball",
+        "dust_pillar", "block_crumble" -> emptyList()
+
         "angry_villager" -> listOf("angry")
 
         "bubble_pop" -> listOf("bubble_pop_0", "bubble_pop_1", "bubble_pop_2", "bubble_pop_3", "bubble_pop_4")
@@ -138,6 +142,16 @@ object ParticleTextures {
         else -> (0..7).map { "generic_$it" }
     }
 
+    /**
+     * Частицы, которым нужна текстура блока или предмета, а не спрайт из `textures/particle`.
+     *
+     * В игре `block`, `item`, `block_marker`, `item_*`, `dust_pillar` и `block_crumble`
+     * рисуются текстурой самого блока/предмета, поэтому отдельного файла частицы у них нет.
+     */
+    fun usesBlockTexture(name: String): Boolean =
+        name == "block" || name == "block_marker" || name == "item" ||
+            name.startsWith("item_") || name == "dust_pillar" || name == "block_crumble"
+
     /** Все типы, для которых собираются спрайты (порядок — как в реестре игры). */
     val names: List<String> = listOf(
         "ambient_entity_effect", "angry_villager", "ash", "bubble", "bubble_column_up",
@@ -166,3 +180,5 @@ object ParticleTextures {
         "yellow_poplar_leaves"
     )
 }
+
+

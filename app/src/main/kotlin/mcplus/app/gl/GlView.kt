@@ -777,6 +777,7 @@ private val POSE_FIELDS = listOf(
             for (packet in replay) handle(packet)
             if (replay.isNotEmpty()) println("Восстановлено пакетов до открытия окна: ${replay.size}")
 
+            session?.sendBrand()
             session?.startReading { packet -> handle(packet) }
 
             var sequence = 0
@@ -4877,6 +4878,7 @@ private val POSE_FIELDS = listOf(
                             hud.drawDeathScreen(
                                 where = "Координаты: %.1f, %.1f, %.1f".format(player.x, player.y, player.z),
                                 worldName = session?.joinResult?.joinGame?.dimensionName,
+                                cause = session?.lastCombatKill,
                             )
                         } else if (statisticsOpen) {
                             // Экран статистики: строки по выбранному виду счётчика.
@@ -5060,6 +5062,7 @@ private val POSE_FIELDS = listOf(
                                     "Координаты: %.2f, %.2f, %.2f".format(player.x, player.y, player.z),
                                     "Режим: ${session?.joinResult?.joinGame?.gameModeName ?: "?"}",
                                     "Мир: minecraft:${dimensionRef.get()}",
+                                    "Сервер: ${session?.serverBrand ?: "?"}",
                                     "Чанк: ${kotlin.math.floor(player.x).toInt() shr 4}, ${kotlin.math.floor(player.z).toInt() shr 4}",
                                     // Транспорт в отладке: по нему видно, что мы «приклеены»
                                     // к сущности, а не просто стоим на её месте.
@@ -5804,6 +5807,7 @@ private data class DemoMob(
     val profession: String = "",
     val level: Int = 0,
 )
+
 
 
 

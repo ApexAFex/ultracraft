@@ -29,10 +29,10 @@
 | 0x12 | `container_set_content` | ✅ | — | разобран |
 | 0x13 | `container_set_data` | ✅ | — | разобран |
 | 0x14 | `container_set_slot` | ✅ | — | разобран |
-| 0x15 | `cookie_request` | ⬜ | 1-21 | запрос cookie |
+| 0x15 | `cookie_request` | ✅ | — | ответ пустой cookie |
 | 0x16 | `cooldown` | ✅ | — | затемнение слота хотбара |
 | 0x17 | `custom_chat_completions` | ⬜ | 1-08 | свои варианты дополнения чата |
-| 0x18 | `custom_payload` | ⬜ | 1-09 | `minecraft:brand` и каналы плагинов |
+| 0x18 | `custom_payload` | ✅ | — | бренд сервера; свой бренд отправляется |
 | 0x19 | `damage_event` | ✅ | — | наклон модели по источнику |
 | 0x1A | `debug/block_value` | ⬜ | 1-23 | отладка |
 | 0x1B | `debug/chunk_value` | ⬜ | 1-23 | отладка |
@@ -59,7 +59,7 @@
 | 0x30 | `level_particles` | ✅ | — | разобран |
 | 0x31 | `light_update` | ✅ | — | обновление света секций |
 | 0x32 | `login` | ✅ | — | разобран |
-| 0x33 | `low_disk_space_warning` | ⬜ | 1-21 | мало места на диске |
+| 0x33 | `low_disk_space_warning` | ✅ | — | предупреждение в лог |
 | 0x34 | `map_item_data` | ✅ | — | разобран |
 | 0x35 | `merchant_offers` | ✅ | — | разобран |
 | 0x36 | `move_entity_pos` | ✅ | — | разобран |
@@ -70,14 +70,14 @@
 | 0x3B | `open_book` | ⬜ | 1-13 | открыть книгу |
 | 0x3C | `open_screen` | ✅ | — | разобран |
 | 0x3D | `open_sign_editor` | ⬜ | 1-13 | редактор таблички |
-| 0x3E | `ping` | ⬜ | 1-21 | замер задержки |
+| 0x3E | `ping` | ✅ | — | ответ `pong` с тем же номером |
 | 0x3F | `pong_response` | ⬜ | 1-21 | ответ на замер |
 | 0x40 | `place_ghost_recipe` | ✅ | — | разобран |
 | 0x41 | `player_abilities` | ✅ | — | разобран |
 | 0x42 | `player_chat` | ✅ | — | разобран |
-| 0x43 | `player_combat_end` | ⬜ | 1-17 | конец боя |
-| 0x44 | `player_combat_enter` | ⬜ | 1-17 | начало боя |
-| 0x45 | `player_combat_kill` | 🟡 | 1-17 | константа есть, не используется |
+| 0x43 | `player_combat_end` | ✅ | — | длительность сохраняется |
+| 0x44 | `player_combat_enter` | ✅ | — | разбирается (полей нет) |
+| 0x45 | `player_combat_kill` | ✅ | — | сообщение о смерти в чат и на экран |
 | 0x46 | `player_info_remove` | ✅ | — | разобран |
 | 0x47 | `player_info_update` | 🟡 | 1-18 | разобран целиком, но пинг не показывается, режим/порядок/отображаемое имя не используются |
 | 0x48 | `player_look_at` | ✅ | — | разобран тестом и командой; вживую сервер прислал `player_position` |
@@ -153,6 +153,7 @@
 | 0x8E | `clear_dialog` | ⬜ | 1-07 | закрыть диалог |
 | 0x8F | `show_dialog` | ⬜ | 1-07 | показать диалог |
 
-Итого: 144 пакета — ✅ 80, 🟡 5, ⬜ 59.
+Итого: 144 пакета — ✅ 88, 🟡 4, ⬜ 52.
+
 
 

@@ -1,4 +1,4 @@
-package mcplus.net
+﻿package mcplus.net
 
 import mcplus.protocol.ByteReader
 import mcplus.protocol.ProtocolException
@@ -40,6 +40,12 @@ class ParserFuzzTest {
         "readDamageEvent" to { readDamageEvent(it) },
         "readAttributesUpdate" to { readAttributesUpdate(it) },
         "readTeamPacket" to { readTeamPacket(it) },
+        "readCustomPayload" to { readCustomPayload(it) },
+        "readCombatEnd" to { readCombatEnd(it) },
+        "readCombatKill" to { readCombatKill(it) },
+        "readPing" to { readPing(it) },
+        "readCookieRequest" to { readCookieRequest(it) },
+        "readStoreCookie" to { readStoreCookie(it) },
     )
 
     @Test
@@ -83,3 +89,4 @@ class ParserFuzzTest {
         assertTrue(accepted <= 6, "Пустое тело приняли $accepted разборщиков")
     }
 }
+

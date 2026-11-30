@@ -70,6 +70,28 @@ object Protocol777 {
     }
 
     object Play {
+        /** `custom_payload` (0x18): канал плагина и данные. */
+        const val CUSTOM_PAYLOAD: Int = 0x18
+
+        /** `ping` (0x3E) и серверный `pong` (0x2D): замер задержки. */
+        const val PING: Int = 0x3E
+        const val PONG_SERVERBOUND: Int = 0x2D
+
+        /** Cookie: запрос (0x15), сохранение (0x7A) и серверный ответ (0x15). */
+        const val COOKIE_REQUEST: Int = 0x15
+        const val STORE_COOKIE: Int = 0x7A
+        const val COOKIE_RESPONSE: Int = 0x15
+
+        /** Мало места на диске (0x33): предупреждение без полей. */
+        const val LOW_DISK_WARNING: Int = 0x33
+
+        /** Бой: конец (0x43), начало (0x44), смерть (0x45 — `PLAYER_COMBAT_KILL`). */
+        const val PLAYER_COMBAT_END: Int = 0x43
+        const val PLAYER_COMBAT_ENTER: Int = 0x44
+
+        /** Серверный `custom_payload` (0x16) — бренд клиента и каналы плагинов. */
+        const val CUSTOM_PAYLOAD_SERVERBOUND: Int = 0x16
+
         // clientbound
         const val BOSS_EVENT: Int = 0x09
         const val CHUNK_BATCH_FINISHED: Int = 0x0B
@@ -312,6 +334,7 @@ object Protocol777 {
         const val PLAYER_COMMAND: Int = 0x2A
     }
 }
+
 
 
 

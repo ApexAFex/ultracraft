@@ -1,4 +1,4 @@
-﻿package mcplus.net
+package mcplus.net
 
 import mcplus.net.proto.Protocol777
 import mcplus.protocol.ByteReader
@@ -222,6 +222,35 @@ class Session internal constructor(
     @Volatile
     var lastBlockAck: Int = -1
         private set
+
+    /** Бренд сервера из `custom_payload: minecraft:brand` (или `?`). */
+    @Volatile
+    var serverBrand: String = "?"
+        private set
+
+    /** Cookie, сохранённые сервером (`store_cookie`). */
+    val cookies = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+
+    /** Сообщение о смерти из `player_combat_kill` (для экрана смерти). */
+    @Volatile
+    var lastCombatKill: String? = null
+        private set
+
+    /** Сколько длился последний бой (`player_combat_end`), в тиках. */
+    @Volatile
+    var lastCombatDuration: Int = -1
+        private set
+
+    /** Отправляет `minecraft:brand`: так делает ванильный клиент при входе. */
+    fun sendBrand(name: String = "ultracraft") {
+        val payload = ByteWriter().writeString(name).toByteArray()
+        send(
+            Packet(
+                Protocol777.Play.CUSTOM_PAYLOAD_SERVERBOUND,
+                ByteWriter().writeString("minecraft:brand").writeBytes(payload).toByteArray(),
+            ),
+        )
+    }
 
     /** Сложность мира (`change_difficulty`). */
     @Volatile
@@ -517,6 +546,54 @@ class Session internal constructor(
 
                 Protocol777.Play.SET_PLAYER_TEAM ->
                     runCatching { players.applyTeam(readTeamPacket(packet.body)) }
+
+                Protocol777.Play.CUSTOM_PAYLOAD ->
+                    runCatching { readCustomPayload(packet.body) }.onSuccess { payload ->
+                        if (payload.channel == "minecraft:brand") {
+                            runCatching { serverBrand = ByteReader(payload.data).readString() }
+                        }
+                    }
+
+                Protocol777.Play.PING ->
+                    runCatching {
+                        val id = readPing(packet.body)
+                        send(
+                            Packet(
+                                Protocol777.Play.PONG_SERVERBOUND,
+                                ByteWriter().writeInt(id).toByteArray(),
+                            ),
+                        )
+                    }
+
+                Protocol777.Play.COOKIE_REQUEST ->
+                    runCatching {
+                        val id = readCookieRequest(packet.body)
+                        send(
+                            Packet(
+                                Protocol777.Play.COOKIE_RESPONSE,
+                                ByteWriter().writeString(id).writeByteArray(ByteArray(0)).toByteArray(),
+                            ),
+                        )
+                    }
+
+                Protocol777.Play.STORE_COOKIE ->
+                    runCatching { readStoreCookie(packet.body) }.onSuccess {
+                        cookies[it.id] = it.payload
+                    }
+
+                Protocol777.Play.LOW_DISK_WARNING ->
+                    println("Сервер предупреждает: мало места на диске")
+
+                Protocol777.Play.PLAYER_COMBAT_END ->
+                    runCatching { lastCombatDuration = readCombatEnd(packet.body) }
+
+                Protocol777.Play.PLAYER_COMBAT_ENTER -> readCombatEnter()
+
+                Protocol777.Play.PLAYER_COMBAT_KILL ->
+                    runCatching { readCombatKill(packet.body) }.onSuccess {
+                        lastCombatKill = it.message
+                        it.message?.let { message -> chat.add(message) }
+                    }
 
                 Protocol777.Play.DISCONNECT ->
                     throw ServerDisconnectException(decodeReason(packet.body))
