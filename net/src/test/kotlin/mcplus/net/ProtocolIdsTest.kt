@@ -37,10 +37,19 @@ class ProtocolIdsTest {
             "ABILITIES" to "player_abilities",
             "PLAYER_INFO" to "player_info_update",
             "LOW_DISK_WARNING" to "low_disk_space_warning",
+            "DEBUG_BLOCK_VALUE" to "debug/block_value",
+            "DEBUG_CHUNK_VALUE" to "debug/chunk_value",
+            "DEBUG_ENTITY_VALUE" to "debug/entity_value",
+            "DEBUG_EVENT" to "debug/event",
+            "DEBUG_SAMPLE" to "debug_sample",
+            "GAME_TEST_HIGHLIGHT" to "game_test_highlight_pos",
+            "TEST_INSTANCE_BLOCK_STATUS" to "test_instance_block_status",
+            "TICKING_STATE" to "ticking_state",
+            "TICKING_STEP" to "ticking_step",
         )
 
         val expected = expectedConstants()
-        assertEquals(100, expected.size, "Клиентских констант должно быть 100")
+        assertEquals(110, expected.size, "Клиентских констант должно быть 110")
         val seen = HashMap<Int, String>()
         for ((constant, id) in expected) {
             val packet = table[id] ?: fail("$constant: id 0x${id.toString(16)} нет в таблице")
@@ -165,6 +174,16 @@ class ProtocolIdsTest {
         "COOKIE_REQUEST" to 0x15,
         "STORE_COOKIE" to 0x7A,
         "LOW_DISK_WARNING" to 0x33,
+        "POST_EFFECTS" to 0x53,
+        "DEBUG_BLOCK_VALUE" to 0x1A,
+        "DEBUG_CHUNK_VALUE" to 0x1B,
+        "DEBUG_ENTITY_VALUE" to 0x1C,
+        "DEBUG_EVENT" to 0x1D,
+        "DEBUG_SAMPLE" to 0x1E,
+        "GAME_TEST_HIGHLIGHT" to 0x29,
+        "TEST_INSTANCE_BLOCK_STATUS" to 0x81,
+        "TICKING_STATE" to 0x82,
+        "TICKING_STEP" to 0x83,
         "INITIALIZE_BORDER" to 0x2C,
         "SET_BORDER_CENTER" to 0x5A,
         "SET_BORDER_LERP_SIZE" to 0x5B,
@@ -177,6 +196,8 @@ class ProtocolIdsTest {
         "PLAYER_COMBAT_ENTER" to 0x44,
     )
 }
+
+
 
 
 

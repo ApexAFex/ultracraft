@@ -1,4 +1,4 @@
-﻿package mcplus.net.proto
+package mcplus.net.proto
 
 /**
  * Packet ids for Java Edition 26.3 (protocol 777).
@@ -70,6 +70,19 @@ object Protocol777 {
     }
 
     object Play {
+        /** `post_effects` (0x53): шейдерный пост-эффект. Игнорируется осознанно (1-24). */
+        const val POST_EFFECTS: Int = 0x53
+
+        /** Отладочные и тестовые пакеты: осознанно игнорируются (1-23). */
+        const val DEBUG_BLOCK_VALUE: Int = 0x1A
+        const val DEBUG_CHUNK_VALUE: Int = 0x1B
+        const val DEBUG_ENTITY_VALUE: Int = 0x1C
+        const val DEBUG_EVENT: Int = 0x1D
+        const val DEBUG_SAMPLE: Int = 0x1E
+        const val GAME_TEST_HIGHLIGHT: Int = 0x29
+        const val TEST_INSTANCE_BLOCK_STATUS: Int = 0x81
+        const val TICKING_STATE: Int = 0x82
+        const val TICKING_STEP: Int = 0x83
         /** Граница мира: инициализация (0x2C) и изменения (0x5A–0x5E). */
         const val INITIALIZE_BORDER: Int = 0x2C
         const val SET_BORDER_CENTER: Int = 0x5A
@@ -345,6 +358,8 @@ object Protocol777 {
         const val PLAYER_COMMAND: Int = 0x2A
     }
 }
+
+
 
 
 

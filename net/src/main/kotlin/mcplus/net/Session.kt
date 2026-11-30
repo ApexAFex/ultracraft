@@ -236,6 +236,13 @@ class Session internal constructor(
     /** Текущая граница или значения по умолчанию, пока сервер не прислал инициализацию. */
     private fun currentBorder(): BorderState = border ?: BorderState(0.0, 0.0, 29_999_984.0)
 
+    /** Сколько отладочных пакетов пришло: они осознанно игнорируются (1-23). */
+    @Volatile
+    var debugPackets: Int = 0
+        private set
+
+    private val seenDebug = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+
     /** Бренд сервера из `custom_payload: minecraft:brand` (или `?`). */
     @Volatile
     var serverBrand: String = "?"
@@ -682,6 +689,27 @@ class Session internal constructor(
 
                 Protocol777.Play.RECIPE_BOOK_SETTINGS ->
                     runCatching { readRecipeBookSettings(packet.body) }.onSuccess { recipeSettings = it }
+
+                Protocol777.Play.POST_EFFECTS -> {
+                    if (seenDebug.add(packet.id)) {
+                        println("Пост-эффект 0x53 игнорируется: у клиента нет шейдерного конвейера")
+                    }
+                }
+
+                Protocol777.Play.DEBUG_BLOCK_VALUE,
+                Protocol777.Play.DEBUG_CHUNK_VALUE,
+                Protocol777.Play.DEBUG_ENTITY_VALUE,
+                Protocol777.Play.DEBUG_EVENT,
+                Protocol777.Play.DEBUG_SAMPLE,
+                Protocol777.Play.GAME_TEST_HIGHLIGHT,
+                Protocol777.Play.TEST_INSTANCE_BLOCK_STATUS,
+                Protocol777.Play.TICKING_STATE,
+                Protocol777.Play.TICKING_STEP -> {
+                    debugPackets++
+                    if (seenDebug.add(packet.id)) {
+                        println("Отладочный пакет 0x%02X игнорируется осознанно".format(packet.id))
+                    }
+                }
 
                 Protocol777.Play.DISCONNECT ->
                     throw ServerDisconnectException(decodeReason(packet.body))
