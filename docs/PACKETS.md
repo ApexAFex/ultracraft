@@ -1,0 +1,156 @@
+# Пакеты play 26.3: что разобрано
+
+Таблица собрана из самого сервера (`tools/mcd/ids.txt`, вывод `tools/protocol-ids.java`),
+а не из вики: номера — это порядок регистрации пакетов в 26.3. Состояние на 30.11.2026.
+
+Статусы: ✅ разобран и влияет на игру; 🟡 разобран частично; ⬜ не разобран.
+«Пункт» — номер пункта в [PLAN-100.md](PLAN-100.md), который это закрывает.
+
+| id | пакет | статус | пункт | что не так / что нужно |
+|---|---|---|---|---|
+| 0x00 | `bundle_delimiter` | ⬜ | 1-22 | разделитель набора; нужен для выбора предмета из набора |
+| 0x01 | `add_entity` | ✅ | — | разобран |
+| 0x02 | `animate` | 🟡 | 0-14 | взмах есть, критический удар и пробуждение — нет |
+| 0x03 | `award_stats` | ✅ | — | разобран |
+| 0x04 | `block_changed_ack` | 🟡 | 0-13 | константа есть, не используется (предсказание блока) |
+| 0x05 | `block_destruction` | ✅ | — | разобран |
+| 0x06 | `block_entity_data` | 🟡 | 3-02 | таблички и поршни; остальные блок-сущности не рисуются |
+| 0x07 | `block_event` | 🟡 | 3-02 | только сундук; ноты, шалкер, кровать, колокол — нет |
+| 0x08 | `block_update` | ✅ | — | разобран |
+| 0x09 | `boss_event` | ✅ | — | разобран |
+| 0x0A | `change_difficulty` | ⬜ | 1-01 | сложность мира |
+| 0x0B | `chunk_batch_finished` | 🟡 | 1-16 | счётчик есть, прогресс загрузки не показывается |
+| 0x0C | `chunk_batch_start` | ⬜ | 1-16 | начало пачки чанков (прогресс загрузки) |
+| 0x0D | `chunks_biomes` | ⬜ | 1-16 | биомы уже загруженных чанков (цвет травы и листвы) |
+| 0x0E | `clear_titles` | ✅ | — | разобран |
+| 0x0F | `command_suggestions` | ⬜ | 1-08 | подсказки команд |
+| 0x10 | `commands` | ⬜ | 1-08 | дерево команд Brigadier |
+| 0x11 | `container_close` | ✅ | — | разобран |
+| 0x12 | `container_set_content` | ✅ | — | разобран |
+| 0x13 | `container_set_data` | ✅ | — | разобран |
+| 0x14 | `container_set_slot` | ✅ | — | разобран |
+| 0x15 | `cookie_request` | ⬜ | 1-21 | запрос cookie |
+| 0x16 | `cooldown` | ⬜ | 1-01 | перезарядка предмета |
+| 0x17 | `custom_chat_completions` | ⬜ | 1-08 | свои варианты дополнения чата |
+| 0x18 | `custom_payload` | ⬜ | 1-09 | `minecraft:brand` и каналы плагинов |
+| 0x19 | `damage_event` | ⬜ | 1-02 | событие урона: сторона удара и источник |
+| 0x1A | `debug/block_value` | ⬜ | 1-23 | отладка |
+| 0x1B | `debug/chunk_value` | ⬜ | 1-23 | отладка |
+| 0x1C | `debug/entity_value` | ⬜ | 1-23 | отладка |
+| 0x1D | `debug/event` | ⬜ | 1-23 | отладка |
+| 0x1E | `debug_sample` | ⬜ | 1-23 | отладка |
+| 0x1F | `delete_chat` | ⬜ | 1-18 | удаление сообщения (подписанный чат) |
+| 0x20 | `disconnect` | ✅ | — | разобран |
+| 0x21 | `disguised_chat` | ⬜ | 1-18 | чат от замаскированного отправителя |
+| 0x22 | `entity_event` | ✅ | — | разобран |
+| 0x23 | `entity_position_sync` | 🟡 | 0-03 | константа `TELEPORT_ENTITY` указывает на 0x23 и читает чужое тело |
+| 0x24 | `explode` | ✅ | — | разобран |
+| 0x25 | `add_transient_block` | ⬜ | 1-16 | временный блок |
+| 0x26 | `forget_level_chunk` | ⬜ | 0-05 | сервер выгрузил чанк |
+| 0x27 | `game_event` | ✅ | — | разобран |
+| 0x28 | `game_rule_values` | ⬜ | 1-01 | правила игры (59) |
+| 0x29 | `game_test_highlight_pos` | ⬜ | 1-23 | подсветка теста |
+| 0x2A | `mount_screen_open` | ⬜ | 1-12 | экран лошади/ламы |
+| 0x2B | `hurt_animation` | ✅ | — | разобран |
+| 0x2C | `initialize_border` | ⬜ | 1-05 | граница мира |
+| 0x2D | `keep_alive` | ✅ | — | разобран |
+| 0x2E | `level_chunk_with_light` | ✅ | — | разобран |
+| 0x2F | `level_event` | ✅ | — | разобран |
+| 0x30 | `level_particles` | ✅ | — | разобран |
+| 0x31 | `light_update` | ✅ | — | обновление света секций |
+| 0x32 | `login` | ✅ | — | разобран |
+| 0x33 | `low_disk_space_warning` | ⬜ | 1-21 | мало места на диске |
+| 0x34 | `map_item_data` | ✅ | — | разобран |
+| 0x35 | `merchant_offers` | ✅ | — | разобран |
+| 0x36 | `move_entity_pos` | ✅ | — | разобран |
+| 0x37 | `move_entity_pos_rot` | ✅ | — | разобран |
+| 0x38 | `move_minecart_along_track` | ⬜ | 1-14 | движение вагонетки по рельсам |
+| 0x39 | `move_entity_rot` | ✅ | — | разобран |
+| 0x3A | `move_vehicle` | ⬜ | 1-14 | движение транспорта |
+| 0x3B | `open_book` | ⬜ | 1-13 | открыть книгу |
+| 0x3C | `open_screen` | ✅ | — | разобран |
+| 0x3D | `open_sign_editor` | ⬜ | 1-13 | редактор таблички |
+| 0x3E | `ping` | ⬜ | 1-21 | замер задержки |
+| 0x3F | `pong_response` | ⬜ | 1-21 | ответ на замер |
+| 0x40 | `place_ghost_recipe` | ✅ | — | разобран |
+| 0x41 | `player_abilities` | ✅ | — | разобран |
+| 0x42 | `player_chat` | ✅ | — | разобран |
+| 0x43 | `player_combat_end` | ⬜ | 1-17 | конец боя |
+| 0x44 | `player_combat_enter` | ⬜ | 1-17 | начало боя |
+| 0x45 | `player_combat_kill` | 🟡 | 1-17 | константа есть, не используется |
+| 0x46 | `player_info_remove` | ✅ | — | разобран |
+| 0x47 | `player_info_update` | 🟡 | 1-18 | часть полей (пинг, режим, отображаемое имя, порядок) |
+| 0x48 | `player_look_at` | ⬜ | 0-08 | принудительный поворот взгляда |
+| 0x49 | `player_position` | ✅ | — | разобран |
+| 0x4A | `player_rotation` | ⬜ | 0-08 | поворот камеры |
+| 0x4B | `recipe_book_add` | ✅ | — | разобран |
+| 0x4C | `recipe_book_remove` | ⬜ | 1-19 | удаление рецепта |
+| 0x4D | `recipe_book_settings` | ⬜ | 1-19 | настройки книги рецептов |
+| 0x4E | `remove_entities` | ✅ | — | разобран |
+| 0x4F | `remove_mob_effect` | ✅ | — | разобран |
+| 0x50 | `reset_score` | ✅ | — | разобран |
+| 0x51 | `resource_pack_pop` | ⬜ | 1-10 | снятие ресурспака |
+| 0x52 | `resource_pack_push` | ⬜ | 1-10 | выдача ресурспака |
+| 0x53 | `post_effects` | ⬜ | 1-24 | пост-эффекты |
+| 0x54 | `respawn` | ✅ | — | разобран |
+| 0x55 | `rotate_head` | ✅ | — | разобран |
+| 0x56 | `section_blocks_update` | ⬜ | 0-04 | несколько блоков сразу (fill, взрыв) |
+| 0x57 | `select_advancements_tab` | ⬜ | 1-19 | выбрать вкладку достижений |
+| 0x58 | `server_data` | ⬜ | 1-15 | данные сервера (MOTD, иконка) |
+| 0x59 | `set_action_bar_text` | ✅ | — | разобран |
+| 0x5A | `set_border_center` | ⬜ | 1-05 | центр границы мира |
+| 0x5B | `set_border_lerp_size` | ⬜ | 1-05 | плавный размер границы |
+| 0x5C | `set_border_size` | ⬜ | 1-05 | размер границы |
+| 0x5D | `set_border_warning_delay` | ⬜ | 1-05 | задержка предупреждения |
+| 0x5E | `set_border_warning_distance` | ⬜ | 1-05 | дистанция предупреждения |
+| 0x5F | `set_camera` | ⬜ | 1-20 | камера наблюдателя |
+| 0x60 | `set_chunk_cache_center` | ⬜ | 0-01 | центр кеша чанков (признак смены мира) |
+| 0x61 | `set_chunk_cache_radius` | ✅ | — | разобран |
+| 0x62 | `set_cursor_item` | ✅ | — | разобран |
+| 0x63 | `set_default_spawn_position` | ⬜ | 1-20 | точка возрождения по умолчанию |
+| 0x64 | `set_display_objective` | ✅ | — | разобран |
+| 0x65 | `set_entity_data` | ✅ | — | разобран |
+| 0x66 | `set_entity_link` | ✅ | — | разобран |
+| 0x67 | `set_entity_motion` | ⬜ | 0-06 | импульс сущности (отбрасывание) |
+| 0x68 | `set_equipment` | ✅ | — | разобран |
+| 0x69 | `set_experience` | ✅ | — | разобран |
+| 0x6A | `set_health` | ✅ | — | разобран |
+| 0x6B | `set_held_slot` | ✅ | — | разобран |
+| 0x6C | `set_objective` | ✅ | — | разобран |
+| 0x6D | `set_passengers` | ✅ | — | разобран |
+| 0x6E | `set_player_inventory` | ✅ | — | разобран |
+| 0x6F | `set_player_team` | ⬜ | 1-04 | команды и цвета имён |
+| 0x70 | `set_score` | ✅ | — | разобран |
+| 0x71 | `set_simulation_distance` | ⬜ | 1-20 | дистанция симуляции |
+| 0x72 | `set_subtitle_text` | ✅ | — | разобран |
+| 0x73 | `set_time` | ✅ | — | разобран |
+| 0x74 | `set_title_text` | ✅ | — | разобран |
+| 0x75 | `set_titles_animation` | ✅ | — | разобран |
+| 0x76 | `sound_entity` | ✅ | — | разобран |
+| 0x77 | `sound` | ✅ | — | разобран |
+| 0x78 | `start_configuration` | ⬜ | 1-21 | перезапуск фазы конфигурации |
+| 0x79 | `stop_sound` | ⬜ | 1-15 | остановить звук |
+| 0x7A | `store_cookie` | ⬜ | 1-21 | сохранить cookie |
+| 0x7B | `swing_animation` | ⬜ | 0-07 | взмах руки |
+| 0x7C | `system_chat` | ✅ | — | разобран |
+| 0x7D | `tab_list` | ✅ | — | разобран |
+| 0x7E | `tag_query` | ⬜ | 1-21 | запрос набора |
+| 0x7F | `take_item_entity` | ✅ | — | разобран |
+| 0x80 | `teleport_entity` | ⬜ | 0-03 | телепорт сущности (настоящий id 0x80) |
+| 0x81 | `test_instance_block_status` | ⬜ | 1-23 | статус тестового блока |
+| 0x82 | `ticking_state` | ⬜ | 1-23 | ticking_state |
+| 0x83 | `ticking_step` | ⬜ | 1-23 | ticking_step |
+| 0x84 | `transfer` | ⬜ | 1-11 | перевод на другой сервер |
+| 0x85 | `update_advancements` | ✅ | — | разобран |
+| 0x86 | `update_attributes` | ⬜ | 1-03 | атрибуты (скорость, здоровье, атака, дальность) |
+| 0x87 | `update_mob_effect` | ✅ | — | разобран |
+| 0x88 | `update_recipes` | ⬜ | 1-19 | обновление рецептов |
+| 0x89 | `update_tags` | ✅ | — | разобран |
+| 0x8A | `projectile_power` | ⬜ | 1-20 | сила снаряда |
+| 0x8B | `custom_report_details` | ⬜ | 1-15 | детали отчёта о чате |
+| 0x8C | `server_links` | ⬜ | 1-15 | ссылки сервера |
+| 0x8D | `waypoint` | ⬜ | 1-06 | метка/локатор |
+| 0x8E | `clear_dialog` | ⬜ | 1-07 | закрыть диалог |
+| 0x8F | `show_dialog` | ⬜ | 1-07 | показать диалог |
+
+Итого: 144 пакета — ✅ 64, 🟡 8, ⬜ 72.
