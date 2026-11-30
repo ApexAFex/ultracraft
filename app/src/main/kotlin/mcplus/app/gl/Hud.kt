@@ -108,14 +108,17 @@ class Hud(
         renderer.rect(0f, 0f, width.toFloat(), height.toFloat(), 0x300000, 0.65f)
 
         val button = HudLayout.respawnButton(width, height)
+        val quit = HudLayout.quitButton(width, height)
         renderer.rect(button, 0x2A2A2A, 0.92f)
         renderer.rect(button.x, button.y, button.width, s, 0xFFFFFF, 0.35f)
+        renderer.rect(quit, 0x2A2A2A, 0.92f)
         renderer.draw()
 
         val titleScale = s * 3f
         val title = "Вы умерли"
         val hint = "R или клик — возродиться"
         val respawn = "Возродиться"
+        val quitLabel = "В главное меню"
         val labels = listOf(
             TextRenderer.ScreenLabel(
                 (width - (text?.textWidth(title, titleScale) ?: 0f)) / 2f,
@@ -151,6 +154,12 @@ class Hud(
                 s,
             ),
             TextRenderer.ScreenLabel(
+                quit.centreX - (text?.textWidth(quitLabel, s) ?: 0f) / 2f,
+                quit.centreY - 4f * s,
+                quitLabel,
+                s,
+            ),
+            TextRenderer.ScreenLabel(
                 button.centreX - (text?.textWidth(hint, s * 0.7f) ?: 0f) / 2f,
                 button.bottom + 8f * s,
                 hint,
@@ -163,6 +172,9 @@ class Hud(
 
     /** Прямоугольник кнопки «возродиться» — по нему проверяется клик. */
     fun respawnButton(): HudRect = HudLayout.respawnButton(width, height)
+
+    /** Кнопка «В главное меню» на экране смерти. */
+    fun quitButton(): HudRect = HudLayout.quitButton(width, height)
 
     /** Боковая панель табло: заголовок и строки «имя — очки» справа сверху. */
     fun drawScoreboard(title: StyledText, entries: List<Pair<StyledText, Int>>) {
@@ -2207,5 +2219,7 @@ fun attackCooldown(elapsedNanos: Long): Float {
     if (elapsedNanos < 0L) return 1f
     return (elapsedNanos / 500_000_000.0).coerceIn(0.0, 1.0).toFloat()
 }
+
+
 
 

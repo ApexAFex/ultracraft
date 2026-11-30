@@ -1974,6 +1974,11 @@ private val POSE_FIELDS = listOf(
                             }
                             val clicked = input.clickRequested &&
                                 hud.respawnButton().contains(input.mouseX, input.mouseY)
+                            val quitClicked = input.clickRequested &&
+                                hud.quitButton().contains(input.mouseX, input.mouseY)
+                            if (quitClicked || input.escapeRequested) {
+                                GLFW.glfwSetWindowShouldClose(window, true)
+                            }
                             val demoRespawn = demo && System.nanoTime() - deathNanos > DEMO_RESPAWN_NANOS
                             // Для снимков: игрок мог умереть в прошлый заход, и здоровье
                             // ноль приходит с сервера — тогда возрождаемся без нажатий.

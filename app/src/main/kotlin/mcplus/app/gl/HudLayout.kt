@@ -173,6 +173,13 @@ object HudLayout {
         return HudRect((width - 200f * s) / 2f, height * 0.55f, 200f * s, 20f * s)
     }
 
+    /** Кнопка «В главное меню» под кнопкой возрождения. */
+    fun quitButton(width: Int, height: Int): HudRect {
+        val s = scale(height).toFloat()
+        val respawn = respawnButton(width, height)
+        return HudRect(respawn.x, respawn.y + 26f * s, respawn.width, respawn.height)
+    }
+
     /**
      * Полоса босса: по центру сверху, 182×5, шаг между полосами 19 — числа из ванильного
      * `BossHealthOverlay` (первая полоса на высоте 12).
@@ -219,3 +226,4 @@ object HudLayout {
         }
     }
 }
+
