@@ -123,8 +123,9 @@ fun readSpawnInfo(reader: ByteReader): SpawnInfo {
     val dimensionName = reader.readString()
     val hashedSeed = reader.readLong()
     val gameType = reader.readVarInt()
-    // Optional<GameType> кодируется как OPTIONAL_VAR_INT: bool, затем VarInt.
-    val previousGameType = if (reader.readBoolean()) reader.readVarInt() else null
+    // OPTIONAL_VAR_INT: 0 — режима нет, иначе «номер + 1» (не bool + VarInt).
+    val previousRaw = reader.readVarInt()
+    val previousGameType = if (previousRaw == 0) null else previousRaw - 1
     val debugWorld = reader.readBoolean()
     val flatWorld = reader.readBoolean()
     // Optional<GlobalPos>: bool, затем ключ измерения и упакованная позиция.

@@ -54,10 +54,13 @@ class Player(
         jump: Boolean,
         descend: Boolean,
         sneak: Boolean = false,
+        /** Множитель скорости из атрибута `movement_speed` (1,0 — обычная). */
+        speedScale: Double = 1.0,
     ) {
         inWater = !flying && isInWater(world, blocks)
         // В воде шаг короче: плыть медленнее, чем бежать по земле.
-        val speed = if (flying) FLY_SPEED else if (inWater) WALK_SPEED * WATER_SPEED else WALK_SPEED
+        val base = if (flying) FLY_SPEED else if (inWater) WALK_SPEED * WATER_SPEED else WALK_SPEED
+        val speed = base * speedScale.coerceIn(0.2, 5.0)
         val step = speed * dt
 
         val sin = kotlin.math.sin(yaw)

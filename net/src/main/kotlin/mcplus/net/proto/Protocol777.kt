@@ -1,4 +1,4 @@
-package mcplus.net.proto
+﻿package mcplus.net.proto
 
 /**
  * Packet ids for Java Edition 26.3 (protocol 777).
@@ -142,6 +142,23 @@ object Protocol777 {
         /** `set_entity_motion` (0x67): импульс сущности тремя short, делёнными на 8000. */
         const val SET_ENTITY_MOTION: Int = 0x67
 
+        /** `cooldown` (0x16): группа перезарядки и длительность в тиках. */
+        const val COOLDOWN: Int = 0x16
+
+        /** `change_difficulty` (0x0A): сложность и флаг блокировки. */
+        const val CHANGE_DIFFICULTY: Int = 0x0A
+
+        /** `game_rule_values` (0x28): значения правил игры. */
+        const val GAME_RULE_VALUES: Int = 0x28
+
+        /** `damage_event` (0x19): кто получил урон и откуда. */
+        const val DAMAGE_EVENT: Int = 0x19
+
+        /** `update_attributes` (0x86): атрибуты сущности. */
+        const val UPDATE_ATTRIBUTES: Int = 0x86
+
+        /** `set_player_team` (0x6F): команда, цвет и состав. */
+        const val SET_PLAYER_TEAM: Int = 0x6F
         /** `swing_animation` (0x7B): взмах рукой с типом и длительностью. */
         const val SWING_ANIMATION: Int = 0x7B
 
@@ -295,6 +312,7 @@ object Protocol777 {
         const val PLAYER_COMMAND: Int = 0x2A
     }
 }
+
 
 
 

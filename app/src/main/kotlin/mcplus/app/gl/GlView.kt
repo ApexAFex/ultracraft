@@ -453,9 +453,17 @@ private val POSE_FIELDS = listOf(
                 // Раньше пакет разбирался только как «сброс здоровья», и после телепорта
                 // в Нижний мир клиент рисовал небо и чанки обычного мира.
                 if (packet.id == Protocol777.Play.RESPAWN) {
-                    runCatching {
+                    val parsed = runCatching {
                         mcplus.net.readSpawnInfo(mcplus.protocol.ByteReader(packet.body))
-                    }.getOrNull()?.let { info ->
+                    }
+                    if (parsed.isFailure && debug) {
+                        println(
+                            "respawn не разобран: ${parsed.exceptionOrNull()?.message}; " +
+                                "байт ${packet.body.size}: " +
+                                packet.body.take(64).joinToString("") { "%02x".format(it) },
+                        )
+                    }
+                    parsed.getOrNull()?.let { info ->
                         val newName = info.dimensionName.substringAfterLast(':')
                         if (newName != dimensionRef.get()) {
                             dimensionRef.set(newName)
@@ -496,6 +504,34 @@ private val POSE_FIELDS = listOf(
                                 "сущность id=${it.id} держит id=${it.leashHolder}"
                             } ?: "пакет связи без существа"),
                         )
+                    }
+                    return
+                }
+                if (packet.id == Protocol777.Play.DAMAGE_EVENT) {
+                    // `damage_event` (0x19): кто получил урон и откуда. Он приходит и на
+                    // командный урон, где `hurt_animation` сервер не шлёт, поэтому наклон
+                    // модели считается по точке источника.
+                    runCatching { mcplus.net.readDamageEvent(packet.body) }.getOrNull()?.let { damage ->
+                        val entity = tracker.byId(damage.entityId)
+                        if (entity != null) {
+                            if (damage.hasPosition) {
+                                val dx = entity.x - damage.x
+                                val dz = entity.z - damage.z
+                                val yaw = Math.toDegrees(kotlin.math.atan2(dx, dz)).toFloat()
+                                entity.hurt(System.nanoTime(), yaw)
+                            } else {
+                                entity.hurt(System.nanoTime())
+                            }
+                            if (debug) {
+                                println(
+                                    "Урон: id=${damage.entityId} тип=${damage.damageTypeId} " +
+                                        "источник=${damage.causeId}" +
+                                        if (damage.hasPosition) {
+                                            " в (%.1f, %.1f, %.1f)".format(damage.x, damage.y, damage.z)
+                                        } else "",
+                                )
+                            }
+                        }
                     }
                     return
                 }
@@ -990,7 +1026,7 @@ private val POSE_FIELDS = listOf(
                         println("Небо: ${skyTextures.sheet.sprites.size} спрайтов")
                     }
                     val skyRenderer = SkyRenderer(skyTextures, width, height)
-                    val dimension = dimensionRef.get()
+                    
                     val camera = defaultCamera(world, centerChunkX, centerChunkZ)
                     if (pitchAtStart != null) {
                         camera.pitch = Math.toRadians(pitchAtStart.toDouble()).toFloat()
@@ -2384,6 +2420,36 @@ private val POSE_FIELDS = listOf(
                                 println("Поворот камеры: %.1f, %.1f".format(nextYaw, nextPitch))
                             }
 
+                            // `respawn` (0x54) забирает сетевой поток, потому что от него
+                            // зависит здоровье; измерение и чанки переключает игровой поток.
+                            session?.pollSpawnInfo()?.let { info ->
+                                val newName = info.dimensionName.substringAfterLast(':')
+                                if (newName != dimensionRef.get()) {
+                                    dimensionRef.set(newName)
+                                    session?.joinResult?.registries
+                                        ?.dimensionType(info.dimensionTypeId)
+                                        ?.let { sectionCountRef.set(it.sectionCount) }
+                                    // Меши старого мира не должны остаться на экране:
+                                    // у нового измерения другие высоты и координаты.
+                                    for (column in world.chunks().toList()) {
+                                        renderer.removeChunk(column.x, column.z)
+                                    }
+                                    world.clear()
+                                    session?.releaseRiding()
+                                    println(
+                                        "Измерение сменилось: ${info.dimensionName}, " +
+                                            "секций ${sectionCountRef.get()}, чанки забыты, " +
+                                            "режим ${info.gameType}, портал ${info.portalCooldown}",
+                                    )
+                                } else {
+                                    println(
+                                        "Возрождение: ${info.dimensionName}, режим ${info.gameType}, " +
+                                            "портал ${info.portalCooldown}, " +
+                                            "смерть ${info.deathDimension ?: "—"}",
+                                    )
+                                }
+                            }
+
                             // Mining advances on server ticks, like vanilla: pick the block under
                             // the crosshair and hold. The server counts its own progress and
                             // breaks the block when it reaches one, so the loop ends when the
@@ -2466,13 +2532,19 @@ private val POSE_FIELDS = listOf(
                                 // Пока открыта строка чата, буквы — это текст, а не движение.
                                 val velocityBefore = player.velocityY
                                 val wasOnGround = player.onGround
-                                player.move(
+                                val speedAttribute = session?.attributes?.get(
+                                mcplus.net.AttributeTable.active.idOf("movement_speed"),
+                            )
+                            // База ванильного игрока — 0,1 блока за тик; атрибут меняет её.
+                            val speedScale = ((speedAttribute ?: 0.1) / 0.1).coerceIn(0.2, 5.0)
+                            player.move(
                                     TICK_SECONDS, world, blocks,
                                     if (chat.open || advancementsOpen || statisticsOpen || recipeBookOpen) 0.0 else forwardInput * inputScale,
                                     if (chat.open || advancementsOpen || statisticsOpen || recipeBookOpen) 0.0 else input.strafe * inputScale,
                                     if (chat.open || advancementsOpen || statisticsOpen || recipeBookOpen) false else input.jump,
                                     if (chat.open || advancementsOpen || statisticsOpen || recipeBookOpen) false else input.descend,
                                     sneak = sneakHeld,
+                                    speedScale = speedScale,
                                 )
                                 // Приземление после падения: пыль под ногами и звук шага.
                                 if (!wasOnGround && player.onGround && velocityBefore < -0.4) {
@@ -2761,9 +2833,9 @@ private val POSE_FIELDS = listOf(
                             sky?.rain ?: 0f,
                             sky?.thunder ?: 0f,
                         )
-                        val skyColor = Daylight.skyColor(dimension, daylightFraction, sky?.rain ?: 0f)
+                        val skyColor = Daylight.skyColor(dimensionRef.get(), daylightFraction, sky?.rain ?: 0f)
                         renderer.daylight = light
-                        renderer.fogColor = Daylight.fogColor(dimension, daylightFraction, sky?.rain ?: 0f)
+                        renderer.fogColor = Daylight.fogColor(dimensionRef.get(), daylightFraction, sky?.rain ?: 0f)
                         renderer.fogStart = 90f
                         renderer.fogEnd = 170f
 
@@ -2839,7 +2911,7 @@ private val POSE_FIELDS = listOf(
                             camera,
                             sky?.dayTicks ?: 6_000L,
                             light,
-                            dimension,
+                            dimensionRef.get(),
                         )
                         renderer.draw(camera)
                         if (debug && GLFW.glfwGetKey(window, GLFW.GLFW_KEY_B) == GLFW.GLFW_PRESS) {
@@ -2868,7 +2940,7 @@ private val POSE_FIELDS = listOf(
                             sky?.totalTicks ?: 0L,
                             daylightFraction,
                             sky?.rain ?: 0f,
-                            dimension,
+                            dimensionRef.get(),
                         )
                         tracker.tick(input.deltaSeconds)
                         val entities = tracker.snapshot()
@@ -4337,7 +4409,7 @@ private val POSE_FIELDS = listOf(
                         }
                         // Дождь: тонкие штрихи вокруг игрока. Сила приходит в `Set Weather`
                         // (0 — ясно, 1 — ливень), поэтому при 0 капель не считаем вовсе.
-                        val rainLevel = session?.sky?.rain ?: 0f
+                        val rainLevel = if (dimensionRef.get() == "overworld") session?.sky?.rain ?: 0f else 0f
                         /** Высоты первых твёрдых блоков по колонкам: считается раз в кадр. */
                         val groundCache = HashMap<Long, Int?>()
                         if (rainLevel > 0.01f) {
@@ -4428,16 +4500,18 @@ private val POSE_FIELDS = listOf(
                                 sizeZ = sz,
                             )
                         }
-                        // Молния: белый столб от земли вверх, пока сущность жива (она живёт
-                        // пару тиков, но вспышка экрана уже включена выше).
+                        // Молния: ломаная колонна из сегментов, а не гладкий столб.
+                        // Смещения детерминированы id сущности, чтобы молния не дрожала.
                         for (bolt in lightningBolts) {
                             val boltLayer = atlas.layerFor("white_wool", TextureAtlas.Kind.SIDE)
-                            cubes += Renderer.BlockCube(
-                                bolt.x, bolt.y + 4.0, bolt.z, 1f,
-                                boltLayer, boltLayer, boltLayer,
-                                red = 1f, green = 1f, blue = 1f,
-                                sizeX = 0.35f, sizeY = 8f, sizeZ = 0.35f,
-                            )
+                            for ((sx, sy, sz) in mcplus.net.LightningShape.segments(bolt.x, bolt.y, bolt.z, bolt.id)) {
+                                cubes += Renderer.BlockCube(
+                                    sx, sy, sz, 1f,
+                                    boltLayer, boltLayer, boltLayer,
+                                    red = 1f, green = 1f, blue = 1f,
+                                    sizeX = 0.22f, sizeY = 1.1f, sizeZ = 0.22f,
+                                )
+                            }
                         }
                         // Выпавшие предметы и сферы опыта — мини-кубами настоящих блоков.
                         if (cubes.isNotEmpty()) renderer.drawBlockCubes(camera, cubes)
@@ -4445,7 +4519,28 @@ private val POSE_FIELDS = listOf(
                         while (true) {
                             val pickup = pendingPickups.poll() ?: break
                             pickups += pickup
-                        }                        // Смерть моба (`entity_event` = 3): на месте моба всплывают частицы
+                        }
+                        // Критический удар (`animate` 4/5): искры вокруг цели.
+                        while (true) {
+                            val crit = tracker.crits.poll() ?: break
+                            val critRandom = java.util.Random()
+                            repeat(8) {
+                                particles += ParticlePiece(
+                                    crit.x + (critRandom.nextDouble() - 0.5) * 0.5,
+                                    crit.y + (critRandom.nextDouble() - 0.5) * 0.5,
+                                    crit.z + (critRandom.nextDouble() - 0.5) * 0.5,
+                                    (critRandom.nextDouble() - 0.5) * 0.8,
+                                    0.2 + critRandom.nextDouble() * 0.4,
+                                    (critRandom.nextDouble() - 0.5) * 0.8,
+                                    0.35f, "crit", 0.12f,
+                                )
+                            }
+                            if (debug) {
+                                println("Критический удар: id=${crit.type} в (%.1f, %.1f, %.1f)"
+                                    .format(crit.x, crit.y, crit.z))
+                            }
+                        }
+                        // Смерть моба (`entity_event` = 3): на месте моба всплывают частицы
                         // «пуф» и играет его звук смерти — как в ванили.
                         while (true) {
                             val death = tracker.deaths.poll() ?: break
@@ -4897,7 +4992,27 @@ private val POSE_FIELDS = listOf(
                                 // Строки чата видны и без открытой строки ввода: раньше они
                                 // рисовались только пока печатаешь.
                                 hud.drawChat(chatLines, System.nanoTime(), chatScroll)
-                                hud.draw(
+                                // Перезарядка предметов: группа из пакета — это имя предмета,
+                        // поэтому затемняем те слоты хотбара, где лежит этот предмет.
+                        val cooldownSlots = HashMap<Int, Float>()
+                        val nowMillis = System.currentTimeMillis()
+                        val stored = inventory?.storedStacks().orEmpty()
+                        val hotbarStacks = if (stored.size >= 36) stored.subList(27, 36) else emptyList()
+                        session?.let { current ->
+                            for ((group, end) in current.cooldowns) {
+                                if (end <= nowMillis) continue
+                                val item = group.substringAfter(':')
+                                val duration = current.cooldownDurations[group] ?: 1L
+                                val fraction = ((end - nowMillis).toFloat() / duration).coerceIn(0f, 1f)
+                                for (index in 0 until minOf(9, hotbarStacks.size)) {
+                                    val stack = hotbarStacks[index] ?: continue
+                                    if (itemTable.nameOf(stack.itemId) == item) {
+                                        cooldownSlots[index] = fraction
+                                    }
+                                }
+                            }
+                        }
+                        hud.draw(
                                     inventory, vitals, bossBars, effects, itemName, itemNameAlpha,
                                     heldMapId = session?.inventory?.held()?.mapId ?: -1,
                                     mapImage = { id -> session?.maps?.imageOf(id) },
@@ -4913,6 +5028,7 @@ private val POSE_FIELDS = listOf(
                                         attackCooldown(System.nanoTime() - lastAttackNanos)
                                     },
                                     air = if (air.fraction < 1f) air.fraction else null,
+                                    hotbarCooldowns = cooldownSlots,
                                 )
                                 // Полоска использования: сколько ещё держать кнопку, пока
                                 // едим или пьём.
@@ -4943,7 +5059,7 @@ private val POSE_FIELDS = listOf(
                                     "Кадров в секунду: $fps",
                                     "Координаты: %.2f, %.2f, %.2f".format(player.x, player.y, player.z),
                                     "Режим: ${session?.joinResult?.joinGame?.gameModeName ?: "?"}",
-                                    "Мир: ${session?.joinResult?.joinGame?.dimensionName ?: "?"}",
+                                    "Мир: minecraft:${dimensionRef.get()}",
                                     "Чанк: ${kotlin.math.floor(player.x).toInt() shr 4}, ${kotlin.math.floor(player.z).toInt() shr 4}",
                                     // Транспорт в отладке: по нему видно, что мы «приклеены»
                                     // к сущности, а не просто стоим на её месте.
@@ -4969,6 +5085,7 @@ private val POSE_FIELDS = listOf(
                                         CameraAngles.degrees(camera.yaw),
                                     ),
                                     "Дальность: $viewDistance чанков",
+                                    "Сложность: ${session?.difficulty ?: "?"}, правил: ${session?.gameRules?.size ?: 0}",
                                     run {
                                         val skyNow = session?.sky
                                         val dayTicks = (((skyNow?.dayTicks ?: 0L) % 24000L) + 24000L) % 24000L
@@ -5011,7 +5128,12 @@ private val POSE_FIELDS = listOf(
                         if (showTab || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_TAB) == GLFW.GLFW_PRESS) {
                             hud.drawTabList(
                                 playerList.namesWithLatency().map { (name, ping) ->
-                                    if (ping != null && ping >= 0) {
+                                    // Цвет команды важнее цвета пинга: в ванили имя в Tab
+                                    // красится цветом команды, если она задана.
+                                    val color = playerList.teamColorOf(name)
+                                    if (color != null) {
+                                        name to color
+                                    } else if (ping != null && ping >= 0) {
                                         "$name  $ping ms" to pingColor(ping)
                                     } else {
                                         name to pingColor(-1)
@@ -5682,6 +5804,7 @@ private data class DemoMob(
     val profession: String = "",
     val level: Int = 0,
 )
+
 
 
 

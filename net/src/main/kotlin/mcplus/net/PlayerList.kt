@@ -27,6 +27,47 @@ class PlayerList {
     /** У кого тонкая модель рук (`slim`, Алекс). */
     private val slim = ConcurrentHashMap.newKeySet<UUID>()
 
+    /** Команда игрока по имени: имя игрока → имя команды. */
+    private val teamOf = ConcurrentHashMap<String, String>()
+
+    /** Цвет команды по её имени: имя команды → номер `TeamColor`. */
+    private val teamColor = ConcurrentHashMap<String, Int>()
+
+    /**
+     * `Set Player Team` (0x6F): цвет и состав команды.
+     *
+     * Методы: 0 — создать (сразу с игроками), 1 — удалить, 2 — изменить параметры,
+     * 3 — добавить игроков, 4 — убрать игроков. Цвет приходит необязательным: пусто —
+     * значит «без цвета», и тогда имя рисуется обычным белым.
+     */
+    fun applyTeam(packet: TeamPacket) {
+        when (packet.method) {
+            0, 3 -> {
+                packet.color?.let { teamColor[packet.name] = it } ?: teamColor.remove(packet.name)
+                for (player in packet.players) teamOf[player] = packet.name
+            }
+            1 -> {
+                teamColor.remove(packet.name)
+                teamOf.entries.removeIf { it.value == packet.name }
+            }
+            2 -> {
+                packet.color?.let { teamColor[packet.name] = it } ?: teamColor.remove(packet.name)
+            }
+            4 -> {
+                for (player in packet.players) {
+                    if (teamOf[player] == packet.name) teamOf.remove(player)
+                }
+            }
+        }
+    }
+
+    /** Цвет команды игрока или null, если игрок без команды либо у команды нет цвета. */
+    fun teamColorOf(name: String): Int? {
+        val team = teamOf[name] ?: return null
+        val color = teamColor[team] ?: return null
+        return TeamColors.rgb(color)
+    }
+
     val size: Int get() = names.size
 
     fun nameOf(uuid: UUID): String? = names[uuid]

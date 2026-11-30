@@ -33,6 +33,13 @@ class ParserFuzzTest {
         "readLevelEvent" to { readLevelEvent(it) },
         "readTakeItem" to { readTakeItem(it) },
         "readTabList" to { readTabList(it) },
+        "readBlockChangedAck" to { readBlockChangedAck(it) },
+        "readCooldown" to { readCooldown(it) },
+        "readDifficultyChange" to { readDifficultyChange(it) },
+        "readGameRuleValues" to { readGameRuleValues(it) },
+        "readDamageEvent" to { readDamageEvent(it) },
+        "readAttributesUpdate" to { readAttributesUpdate(it) },
+        "readTeamPacket" to { readTeamPacket(it) },
     )
 
     @Test

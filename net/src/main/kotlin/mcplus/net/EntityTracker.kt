@@ -296,6 +296,12 @@ class EntityTracker(
     /** Смерть моба: где и какой тип (`entity_event` = 3). Событие забирает рендер-поток. */
     class Death(val x: Double, val y: Double, val z: Double, val type: Int)
 
+    /** Критический удар (`animate` = 4/5): где вспыхнули искры. */
+    class Crit(val x: Double, val y: Double, val z: Double, val type: Int)
+
+    /** Очередь критических ударов: частицы рисует рендер-поток. */
+    val crits = java.util.concurrent.ConcurrentLinkedQueue<Crit>()
+
     /** Очередь смертей: мобы умерли, а частицы и звук надо нарисовать в рендер-потоке. */
     val deaths = java.util.concurrent.ConcurrentLinkedQueue<Death>()
 
@@ -478,8 +484,12 @@ class EntityTracker(
                     val reader = ByteReader(packet.body)
                     val id = reader.readVarInt()
                     val action = reader.readUnsignedByte()
-                    // 0 — взмах правой рукой, 3 — левой; урон и смерть пока не анимируются.
+                    // 0 — взмах правой рукой, 3 — левой; 4/5 — критический удар (искры),
+                    // 2 — встал с кровати (у нас нет анимации сна, остаётся без эффекта).
                     if (action == 0 || action == 3) entities[id]?.swing(System.nanoTime())
+                    if (action == 4 || action == 5) {
+                        entities[id]?.let { crits += Crit(it.x, it.y + 0.9, it.z, it.type) }
+                    }
                 }
                 return true
             }

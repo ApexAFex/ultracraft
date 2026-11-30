@@ -6,6 +6,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -204,7 +205,7 @@ class Stage0PacketsTest {
             .writeString("minecraft:the_nether")
             .writeLong(0x1234L)
             .writeVarInt(1)
-            .writeBoolean(true).writeVarInt(0)
+            .writeVarInt(0)
             .writeBoolean(false)
             .writeBoolean(true)
             .writeBoolean(true)
@@ -220,7 +221,7 @@ class Stage0PacketsTest {
         assertEquals("minecraft:the_nether", info.dimensionName)
         assertEquals(0x1234L, info.hashedSeed)
         assertEquals(1, info.gameType)
-        assertEquals(0, info.previousGameType)
+        assertNull(info.previousGameType)
         assertTrue(!info.debugWorld)
         assertTrue(info.flatWorld)
         assertEquals("minecraft:overworld", info.deathDimension)
@@ -293,3 +294,4 @@ class Stage0PacketsTest {
             ((z.toLong() and 0x3FFFFF) shl 20) or
             (y.toLong() and 0xFFFFF)
 }
+

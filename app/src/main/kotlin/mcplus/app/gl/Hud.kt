@@ -54,12 +54,14 @@ class Hud(
         attackCooldown: Float = 1f,
         /** Доля запаса воздуха под водой; null — рисовать пузырьки не нужно. */
         air: Float? = null,
+        /** Перезарядка предметов в хотбаре: номер слота → доля оставшегося времени. */
+        hotbarCooldowns: Map<Int, Float> = emptyMap(),
     ) {
         val s = HudLayout.scale(height).toFloat()
         renderer.begin()
 
         val armourPoints = inventory?.armourPoints() ?: 0
-        drawHotbar(inventory, s)
+        drawHotbar(inventory, s, hotbarCooldowns)
         drawOffhand(inventory, s)
         if (attackCooldown < 1f && inventory != null) {
             // Слот в руке темнеет, пока идёт перезарядка удара: так видно, что рано бить.
@@ -1694,7 +1696,7 @@ class Hud(
         }
     }
 
-    private fun drawHotbar(inventory: Inventory?, s: Float) {
+    private fun drawHotbar(inventory: Inventory?, s: Float, cooldowns: Map<Int, Float> = emptyMap()) {
         val bar = HudLayout.hotbar(width, height)
         if (!renderer.sprite("hotbar", bar)) {
             renderer.rect(bar, 0x101010, 0.55f)
@@ -1719,6 +1721,15 @@ class Hud(
             // Полоска прочности прямо в хотбаре: видно, когда инструмент почти сломан,
             // не открывая инвентарь.
             drawWear(slotRect, stack, s)
+            // Перезарядка предмета: затемнение сверху вниз, как в ванили.
+            val cooldown = cooldowns[slot] ?: 0f
+            if (cooldown > 0f) {
+                renderer.rect(
+                    slotRect.x, slotRect.y,
+                    slotRect.width, slotRect.height * cooldown.coerceIn(0f, 1f),
+                    0x000000, 0.55f,
+                )
+            }
         }
     }
 
@@ -2189,3 +2200,4 @@ fun attackCooldown(elapsedNanos: Long): Float {
     if (elapsedNanos < 0L) return 1f
     return (elapsedNanos / 500_000_000.0).coerceIn(0.0, 1.0).toFloat()
 }
+

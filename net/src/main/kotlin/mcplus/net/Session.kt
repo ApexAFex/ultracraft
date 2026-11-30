@@ -1,4 +1,4 @@
-package mcplus.net
+﻿package mcplus.net
 
 import mcplus.net.proto.Protocol777
 import mcplus.protocol.ByteReader
@@ -194,6 +194,15 @@ class Session internal constructor(
     private val lookRequests = java.util.ArrayDeque<PlayerLookAt>()
     private val rotationRequests = java.util.ArrayDeque<PlayerRotationPacket>()
 
+    /** `respawn` целиком: очередь для игрового потока (мир и небо меняет он). */
+    private val spawnInfos = java.util.ArrayDeque<SpawnInfo>()
+
+    fun pollSpawnInfo(): SpawnInfo? = synchronized(spawnInfos) {
+        val newest = spawnInfos.peekLast()
+        spawnInfos.clear()
+        newest
+    }
+
     fun pollLookRequest(): PlayerLookAt? = synchronized(lookRequests) {
         val newest = lookRequests.peekLast()
         lookRequests.clear()
@@ -208,6 +217,47 @@ class Session internal constructor(
 
     /** Сколько раз пришёл каждый клиентский play-пакет: по нему строится отчёт. */
     private val packetCounts = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
+    /** Последний подтверждённый номер изменения блока (`block_changed_ack`). */
+    @Volatile
+    var lastBlockAck: Int = -1
+        private set
+
+    /** Сложность мира (`change_difficulty`). */
+    @Volatile
+    var difficulty: Int = 2
+        private set
+
+    /** Значения правил игры (`game_rule_values`). */
+    val gameRules = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Перезарядка по группе: имя группы → момент окончания в мс. */
+    val cooldowns = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Полная длительность перезарядки группы в мс: нужна для доли на HUD. */
+    val cooldownDurations = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Значения атрибутов своего игрока: номер атрибута → итоговое значение. */
+    val attributes = java.util.concurrent.ConcurrentHashMap<Int, Double>()
+
+    /** Применяет `update_attributes` к своему игроку: база плюс модификаторы. */
+    private fun applyAttributes(update: AttributesUpdate) {
+        if (update.entityId != joinResult?.joinGame?.entityId) return
+        for (value in update.values) {
+            var result = value.base
+            // Operation: 0 — сложение, 1 — умножение базы, 2 — умножение итога.
+            for (modifier in value.modifiers) {
+                if (modifier.operation == 0) result += modifier.amount
+            }
+            for (modifier in value.modifiers) {
+                if (modifier.operation == 1) result *= 1.0 + modifier.amount
+            }
+            for (modifier in value.modifiers) {
+                if (modifier.operation == 2) result *= 1.0 + modifier.amount
+            }
+            attributes[value.attributeId] = result
+        }
+    }
 
     fun packetReport(): String {
         val counts = packetCounts.entries.sortedBy { it.key }
@@ -290,6 +340,15 @@ class Session internal constructor(
                         // После смерти транспорта больше нет: иначе клиент продолжал бы
                         // держать камеру на сущности, которой уже не существует.
                         ridingId = null
+                        // Сам `respawn` нужен и рендеру: он переключает измерение.
+                        if (packet.id == Protocol777.Play.RESPAWN) {
+                            runCatching { readSpawnInfo(ByteReader(packet.body)) }.onSuccess {
+                                synchronized(spawnInfos) {
+                                    spawnInfos.clear()
+                                    spawnInfos.addLast(it)
+                                }
+                            }
+                        }
                     }
 
                 Protocol777.Play.UPDATE_MOB_EFFECT,
@@ -436,6 +495,28 @@ class Session internal constructor(
                     runCatching { readPlayerRotation(packet.body) }.onSuccess {
                         synchronized(rotationRequests) { rotationRequests.clear(); rotationRequests.addLast(it) }
                     }
+
+                Protocol777.Play.ACKNOWLEDGE_BLOCK_CHANGE ->
+                    runCatching { lastBlockAck = readBlockChangedAck(packet.body) }
+
+                Protocol777.Play.COOLDOWN ->
+                    runCatching { readCooldown(packet.body) }.onSuccess {
+                        val duration = it.durationTicks * 50L
+                        cooldowns[it.group] = System.currentTimeMillis() + duration
+                        cooldownDurations[it.group] = duration.coerceAtLeast(1L)
+                    }
+
+                Protocol777.Play.CHANGE_DIFFICULTY ->
+                    runCatching { readDifficultyChange(packet.body) }.onSuccess { difficulty = it.difficulty }
+
+                Protocol777.Play.GAME_RULE_VALUES ->
+                    runCatching { readGameRuleValues(packet.body) }.onSuccess { gameRules.putAll(it) }
+
+                Protocol777.Play.UPDATE_ATTRIBUTES ->
+                    runCatching { applyAttributes(readAttributesUpdate(packet.body)) }
+
+                Protocol777.Play.SET_PLAYER_TEAM ->
+                    runCatching { players.applyTeam(readTeamPacket(packet.body)) }
 
                 Protocol777.Play.DISCONNECT ->
                     throw ServerDisconnectException(decodeReason(packet.body))
@@ -951,3 +1032,4 @@ private fun ByteArray.hexIfSmall(): String =
 
 /** Больше пассажиров на одном транспорте не бывает. */
 private const val MAX_PASSENGERS = 64
+
