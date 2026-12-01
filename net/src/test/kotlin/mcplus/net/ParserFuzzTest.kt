@@ -48,6 +48,8 @@ class ParserFuzzTest {
         "readStoreCookie" to { readStoreCookie(it) },
         "readSelectAdvancementsTab" to { readSelectAdvancementsTab(it) },
         "readTagQuery" to { readTagQuery(it) },
+        "readStopSound" to { readStopSound(it) },
+        "readServerData" to { readServerData(it) },
         "readInitializeBorder" to { readInitializeBorder(it) },
         "readBorderCenter" to { readBorderCenter(it) },
         "readBorderLerpSize" to { readBorderLerpSize(it) },
@@ -99,6 +101,7 @@ class ParserFuzzTest {
         assertTrue(accepted <= 6, "Пустое тело приняли $accepted разборщиков")
     }
 }
+
 
 
 

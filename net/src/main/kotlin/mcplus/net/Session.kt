@@ -246,6 +246,18 @@ class Session internal constructor(
     /** Текущая граница или значения по умолчанию, пока сервер не прислал инициализацию. */
     private fun currentBorder(): BorderState = border ?: BorderState(0.0, 0.0, 29_999_984.0)
 
+    /** Очередь «остановить звук»: движок звука живёт в рендере. */
+    val stopSounds = java.util.concurrent.ConcurrentLinkedQueue<StopSound>()
+
+    /** MOTD сервера из `server_data` и размер иконки. */
+    @Volatile
+    var serverMotd: String? = null
+        private set
+
+    @Volatile
+    var serverIconBytes: Int = 0
+        private set
+
     /** Сколько отладочных пакетов пришло: они осознанно игнорируются (1-23). */
     @Volatile
     var debugPackets: Int = 0
@@ -699,6 +711,15 @@ class Session internal constructor(
 
                 Protocol777.Play.RECIPE_BOOK_SETTINGS ->
                     runCatching { readRecipeBookSettings(packet.body) }.onSuccess { recipeSettings = it }
+
+                Protocol777.Play.STOP_SOUND ->
+                    runCatching { stopSounds += readStopSound(packet.body) }
+
+                Protocol777.Play.SERVER_DATA ->
+                    runCatching { readServerData(packet.body) }.onSuccess {
+                        serverMotd = it.motd
+                        serverIconBytes = it.iconBytes
+                    }
 
                 Protocol777.Play.SELECT_ADVANCEMENTS_TAB ->
                     runCatching { selectedAdvancementsTab = readSelectAdvancementsTab(packet.body) }

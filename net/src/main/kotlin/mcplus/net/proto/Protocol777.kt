@@ -70,6 +70,12 @@ object Protocol777 {
     }
 
     object Play {
+        /** `stop_sound` (0x79): остановить звук по источнику и/или имени. */
+        const val STOP_SOUND: Int = 0x79
+
+        /** `server_data` (0x58): MOTD и необязательная иконка сервера. */
+        const val SERVER_DATA: Int = 0x58
+
         /** `select_advancements_tab` (0x57): вкладка достижений, которую открыть. */
         const val SELECT_ADVANCEMENTS_TAB: Int = 0x57
 
@@ -364,6 +370,7 @@ object Protocol777 {
         const val PLAYER_COMMAND: Int = 0x2A
     }
 }
+
 
 
 

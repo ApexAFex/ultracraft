@@ -1,4 +1,4 @@
-﻿package mcplus.net
+package mcplus.net
 
 import mcplus.protocol.ByteWriter
 import kotlin.test.Test
@@ -42,6 +42,37 @@ class ServicePacketsTest {
     @Test
     fun `ping is an int`() {
         assertEquals(1234, readPing(ByteWriter().writeInt(1234).toByteArray()))
+    }
+
+    @Test
+    fun `stop sound reads source and name`() {
+        val body = ByteWriter()
+            .writeByte(3)
+            .writeVarInt(4)
+            .writeString("block.stone.break")
+            .toByteArray()
+        val stop = readStopSound(body)
+        assertEquals(4, stop.source)
+        assertEquals("block.stone.break", stop.name)
+    }
+
+    @Test
+    fun `stop sound can have neither field`() {
+        val stop = readStopSound(ByteWriter().writeByte(0).toByteArray())
+        assertEquals(null, stop.source)
+        assertEquals(null, stop.name)
+    }
+
+    @Test
+    fun `server data reads motd without icon`() {
+        val motd = "Test server"
+        val body = ByteWriter()
+            .writeByte(8).writeShort(motd.length).writeBytes(motd.toByteArray(Charsets.UTF_8))
+            .writeBoolean(false)
+            .toByteArray()
+        val data = readServerData(body)
+        assertEquals(motd, data.motd)
+        assertEquals(0, data.iconBytes)
     }
 
     @Test

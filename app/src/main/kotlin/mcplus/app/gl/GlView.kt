@@ -4546,6 +4546,17 @@ private val POSE_FIELDS = listOf(
                             val pickup = pendingPickups.poll() ?: break
                             pickups += pickup
                         }
+                        // Остановка звука с сервера (`stop_sound`).
+                        while (true) {
+                            val stop = session?.stopSounds?.poll() ?: break
+                            sound.stopAll()
+                            if (debug) {
+                                println(
+                                    "Звук остановлен: источник=${stop.source ?: "любой"}, " +
+                                        "имя=${stop.name ?: "любое"}",
+                                )
+                            }
+                        }
                         // Критический удар (`animate` 4/5): искры вокруг цели.
                         while (true) {
                             val crit = tracker.crits.poll() ?: break
@@ -5088,6 +5099,7 @@ private val POSE_FIELDS = listOf(
                                     "Режим: ${session?.joinResult?.joinGame?.gameModeName ?: "?"}",
                                     "Мир: minecraft:${dimensionRef.get()}",
                                     "Сервер: ${session?.serverBrand ?: "?"}",
+                                    "MOTD: ${session?.serverMotd?.take(48) ?: "?"}",
                                     "Граница: ${session?.border?.size ?: 0.0}",
                                     "Чанк: ${kotlin.math.floor(player.x).toInt() shr 4}, ${kotlin.math.floor(player.z).toInt() shr 4}",
                                     // Транспорт в отладке: по нему видно, что мы «приклеены»

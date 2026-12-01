@@ -157,6 +157,13 @@ class SoundEngine(private val directory: File?) : Closeable {
         println("Музыка: $path")
     }
 
+    /** Останавливает все звуки (пакет `stop_sound`; конкретную выборку не уточняем). */
+    fun stopAll() {
+        if (!available) return
+        for (source in sources) AL10.alSourceStop(source)
+        if (musicSource != 0) AL10.alSourceStop(musicSource)
+    }
+
     /** Ставит слушателя в камеру: звуки слева и справа слышны по-разному. */
     fun updateListener(
         x: Double, y: Double, z: Double,

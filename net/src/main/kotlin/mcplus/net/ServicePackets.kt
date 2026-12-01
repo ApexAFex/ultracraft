@@ -1,4 +1,4 @@
-﻿package mcplus.net
+package mcplus.net
 
 import mcplus.protocol.ByteReader
 import mcplus.protocol.nbt.NbtReader
@@ -57,6 +57,31 @@ fun readStoreCookie(body: ByteArray): StoredCookie {
     val reader = ByteReader(body)
     val id = reader.readString()
     return StoredCookie(id, reader.readRemaining())
+}
+
+/** `stop_sound` (0x79): флаги, необязательные источник и имя звука. */
+data class StopSound(val source: Int?, val name: String?)
+
+fun readStopSound(body: ByteArray): StopSound {
+    val reader = ByteReader(body)
+    val flags = reader.readUnsignedByte()
+    val source = if (flags and 1 != 0) reader.readVarInt() else null
+    val name = if (flags and 2 != 0) reader.readString() else null
+    return StopSound(source, name)
+}
+
+/** `server_data` (0x58): MOTD и размер иконки (сама иконка не нужна). */
+data class ServerData(val motd: String?, val iconBytes: Int)
+
+fun readServerData(body: ByteArray): ServerData {
+    val reader = ByteReader(body)
+    val motd = runCatching { componentText(NbtReader.read(reader)).trim().ifEmpty { null } }.getOrNull()
+    var iconBytes = 0
+    if (reader.remaining > 0 && reader.readBoolean()) {
+        iconBytes = reader.readVarInt()
+        reader.readBytes(iconBytes.coerceIn(0, body.size))
+    }
+    return ServerData(motd, iconBytes)
 }
 
 /** `low_disk_space_warning` (0x33): полей нет. */
