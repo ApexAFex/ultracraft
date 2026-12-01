@@ -275,3 +275,40 @@ yaw 90° смотрит в +X, положительный pitch — вверх. 
 
 - Ванильный сервер 26.3 требует **Java 25** (на 21 падает с `UnsupportedClassVersionError`).
 - `white-list` у сервера 26.3 по умолчанию **включён** — для локальных тестов его нужно выключить.
+
+## Тела пакетов, добавленных в раунде 131
+
+Все форматы сверены с `javap -p -c` серверного jar 26.3; где возможно — с живым прогоном.
+
+- `bundle_delimiter` (0x00) — **без полей**. Ваниль оборачивает в две таких границы пачки
+  пакетов (вход в мир присылает их сотнями: живой прогон — 308 за сессию).
+- `server_links` (0x8C): VarInt число, затем на ссылку — `Either` (boolean; true — VarInt
+  номер известного типа, false — NBT-компонент названия) и строка URL. Известных типов
+  десять: `report_bug`, `community_guidelines`, `support`, `status`, `feedback`, `community`,
+  `website`, `forums`, `news`, `announcements`.
+- `custom_report_details` (0x8B): VarInt число пар, затем строки «ключ», «значение».
+- `waypoint` (0x8D): VarInt операция (0 добавить, 1 убрать, 2 изменить), `Either<UUID,
+  String>` (boolean + UUID или строка), иконка (строка стиля + boolean и int цвета),
+  VarInt вид (0 пустая, 1 точка, 2 чанк, 3 азимут), содержимое: три VarInt для точки,
+  два VarInt для чанка, float для азимута. У пустой метки содержимого нет.
+- `set_camera` (0x5F): VarInt номер сущности; свой номер — вернуть свою камеру.
+- `set_default_spawn_position` (0x63): строка измерения, **упакованная позиция long**
+  (BlockPos), затем два float — угол и наклон.
+- `set_simulation_distance` (0x71): VarInt радиус.
+- `projectile_power` (0x8A): VarInt номер сущности и double сила ускорения.
+- `delete_chat` (0x1F): `MessageSignature.Packed` — VarInt `id + 1`; значение `-1`
+  означает, что следом идут полные 256 байт подписи. У нас номер — порядок получения
+  подписанных сообщений, полная подпись хранится как hex.
+- `disguised_chat` (0x21): NBT-компонент текста, затем `ChatType.Bound`: VarInt номер типа,
+  NBT-компонент имени, boolean и необязательный NBT-компонент получателя. Живой прогон:
+  `/msg` приходит именно этим пакетом («Чат (замаскированный): Rcon: Hello-camera»).
+- `chunks_biomes` (0x0D): это **список**, а не один чанк: VarInt число, затем на чанк
+  упакованный ChunkPos (long: X в старших 32 битах) и массив байт (VarInt длина).
+  В массиве — палитровые контейнеры биомов по одному на секцию, без общей длины.
+  Ошибка «Need 7551 bytes, only 594 available» была именно из-за пропущенного счётчика.
+- `ping_request` (0x26) — **long** время отправки; `pong_response` (0x3F) — тот же long.
+  Int здесь рвёт соединение: сервер отвечает `Failed to decode packet
+  'serverbound/minecraft:ping_request'`. Клиентский `ping` (0x3E) при этом остаётся int.
+
+Мёртвая константа `SWING_ARM = 0x3F` удалена: 0x3F в serverbound — это `spectator_action`,
+а взмах рукой в 26.3 отправляется действием `STAB` пакета `player_action`.

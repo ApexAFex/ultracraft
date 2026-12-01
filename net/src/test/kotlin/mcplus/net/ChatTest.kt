@@ -117,9 +117,11 @@ class ChatTest {
             .writeString("hello")
             .toByteArray()
 
-        val (sender, text) = readPlayerChat(body)!!
-        assertEquals(uuid, sender)
-        assertEquals("hello", text)
+        val message = readPlayerChat(body)!!
+        assertEquals(uuid, message.sender)
+        assertEquals("hello", message.text)
+        assertEquals(3, message.perSenderIndex)
+        assertNull(message.signatureHex)
     }
 
     @Test
@@ -133,7 +135,9 @@ class ChatTest {
         repeat(256) { writer.writeByte(0x5A) }
         writer.writeString("signed")
 
-        assertEquals("signed", readPlayerChat(writer.toByteArray())!!.second)
+        val message = readPlayerChat(writer.toByteArray())!!
+        assertEquals("signed", message.text)
+        assertEquals(256 * 2, message.signatureHex?.length)
     }
 
     @Test

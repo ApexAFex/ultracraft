@@ -1,4 +1,4 @@
-﻿package mcplus.net
+package mcplus.net
 
 import mcplus.protocol.ByteReader
 import mcplus.protocol.ProtocolException
@@ -59,6 +59,17 @@ class ParserFuzzTest {
         "readBorderWarningDistance" to { readBorderWarningDistance(it) },
         "readRecipeBookRemove" to { readRecipeBookRemove(it) },
         "readRecipeBookSettings" to { readRecipeBookSettings(it) },
+        "readServerLinks" to { readServerLinks(it) },
+        "readCustomReportDetails" to { readCustomReportDetails(it) },
+        "readWaypoint" to { readWaypoint(it) },
+        "readSetCamera" to { readSetCamera(it) },
+        "readDefaultSpawn" to { readDefaultSpawn(it) },
+        "readSimulationDistance" to { readSimulationDistance(it) },
+        "readProjectilePower" to { readProjectilePower(it) },
+        "readDisguisedChat" to { readDisguisedChat(it) },
+        "readDeleteChat" to { readDeleteChat(it) },
+        "readBiomeUpdates" to { readBiomeUpdates(it) },
+        "readPongResponse" to { readPongResponse(it) },
     )
 
     @Test

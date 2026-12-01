@@ -15,6 +15,11 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /**
+ * Метка на полосе локаторов: пеленг от направления взгляда (0 — вперёд), расстояние и цвет.
+ */
+data class LocatorMarker(val bearing: Float, val distance: Double, val color: Int)
+
+/**
  * HUD поверх сцены: хотбар, здоровье, голод, опыт, прицел и экран смерти.
  *
  * Ничего не считает: числа берёт из [Vitals] и [Inventory] (их прислал сервер), геометрию —
@@ -909,6 +914,7 @@ class Hud(
         entitiesVolumePercent: Int = 100,
         ambientVolumePercent: Int = 100,
         subtitles: Boolean = true,
+        linksAvailable: Boolean = false,
     ): List<HudRect> {
         val s = HudLayout.scale(height).toFloat()
         renderer.begin()
@@ -919,86 +925,64 @@ class Hud(
         val firstY = height * 0.42f
         val resume = HudRect(firstX, firstY, buttonWidth, buttonHeight)
         val quit = HudRect(firstX, firstY + 26f * s, buttonWidth, buttonHeight)
+        // Ссылки сервера — над «Продолжить»: так строки настроек остаются на своих местах.
+        val links = if (linksAvailable) {
+            HudRect(firstX, firstY - 26f * s, buttonWidth, buttonHeight)
+        } else {
+            null
+        }
         renderer.rect(resume, 0x2A2A2A, 0.92f)
         renderer.rect(quit, 0x2A2A2A, 0.92f)
+        if (links != null) renderer.rect(links, 0x2A2A2A, 0.92f)
         renderer.draw()
-        text?.drawScreen(
-            listOf(
-                TextRenderer.ScreenLabel(
-                    (width - (text.textWidth("Пауза", s * 2f))) / 2f,
-                    height * 0.30f,
-                    "Пауза",
-                    s * 2f,
-                ),
-                TextRenderer.ScreenLabel(
-                    resume.x + (resume.width - text.textWidth("Продолжить", s)) / 2f,
-                    resume.y + 5f * s,
-                    "Продолжить",
-                    s,
-                ),
-                TextRenderer.ScreenLabel(
-                    quit.x + (quit.width - text.textWidth("Выйти", s)) / 2f,
-                    quit.y + 5f * s,
-                    "Выйти",
-                    s,
-                ),
-                TextRenderer.ScreenLabel(
-                    firstX,
-                    quit.y + 24f * s,
-                    "${if (selected == 0) "> " else ""}Обзор: ${fov.toInt()}°  (1)",
-                    s * 0.7f,
-                ),
-                TextRenderer.ScreenLabel(
-                    firstX,
-                    quit.y + 34f * s,
-                    "${if (selected == 1) "> " else ""}Громкость: $volume%  (2)",
-                    s * 0.7f,
-                ),
-                TextRenderer.ScreenLabel(
-                    firstX,
-                    quit.y + 44f * s,
-                    "${if (selected == 2) "> " else ""}Чувствительность: $sensitivityPercent%  (3)",
-                    s * 0.7f,
-                ),
-                TextRenderer.ScreenLabel(
-                    firstX,
-                    quit.y + 54f * s,
-                    "${if (selected == 3) "> " else ""}Дальность: $viewDistance чанков  (4)",
-                    s * 0.7f,
-                ),
-                TextRenderer.ScreenLabel(
-                    firstX,
-                    quit.y + 64f * s,
-                    "${if (selected == 4) "> " else ""}Музыка: $musicVolumePercent%  (5)",
-                    s * 0.7f,
-                ),
-                TextRenderer.ScreenLabel(
-                    firstX,
-                    quit.y + 74f * s,
-                    "${if (selected == 5) "> " else ""}Блоки: $blocksVolumePercent%  (6)",
-                    s * 0.7f,
-                ),
-                TextRenderer.ScreenLabel(
-                    firstX,
-                    quit.y + 84f * s,
-                    "${if (selected == 6) "> " else ""}Мобы: $entitiesVolumePercent%  (7)",
-                    s * 0.7f,
-                ),
-                TextRenderer.ScreenLabel(
-                    firstX,
-                    quit.y + 94f * s,
-                    "${if (selected == 7) "> " else ""}Окружение: $ambientVolumePercent%  (8)",
-                    s * 0.7f,
-                ),
-                TextRenderer.ScreenLabel(
-                    firstX,
-                    quit.y + 104f * s,
-                    "${if (selected == 8) "> " else ""}Субтитры: ${if (subtitles) "вкл" else "выкл"}  (9)",
-                    s * 0.7f,
-                ),
-            ),
+        val labels = ArrayList<TextRenderer.ScreenLabel>()
+        labels += TextRenderer.ScreenLabel(
+            (width - (text?.textWidth("Пауза", s * 2f) ?: 0f)) / 2f,
+            height * 0.30f,
+            "Пауза",
+            s * 2f,
         )
-        return listOf(resume, quit)
+        labels += TextRenderer.ScreenLabel(
+            resume.x + (resume.width - (text?.textWidth("Продолжить", s) ?: 0f)) / 2f,
+            resume.y + 5f * s,
+            "Продолжить",
+            s,
+        )
+        labels += TextRenderer.ScreenLabel(
+            quit.x + (quit.width - (text?.textWidth("Выйти", s) ?: 0f)) / 2f,
+            quit.y + 5f * s,
+            "Выйти",
+            s,
+        )
+        if (links != null) {
+            labels += TextRenderer.ScreenLabel(
+                links.x + (links.width - (text?.textWidth("Ссылки сервера", s) ?: 0f)) / 2f,
+                links.y + 5f * s,
+                "Ссылки сервера",
+                s,
+            )
+        }
+        val settings = listOf(
+            "Обзор: ${fov.toInt()}°  (1)",
+            "Громкость: $volume%  (2)",
+            "Чувствительность: $sensitivityPercent%  (3)",
+            "Дальность: $viewDistance чанков  (4)",
+            "Музыка: $musicVolumePercent%  (5)",
+            "Блоки: $blocksVolumePercent%  (6)",
+            "Мобы: $entitiesVolumePercent%  (7)",
+            "Окружение: $ambientVolumePercent%  (8)",
+            "Субтитры: ${if (subtitles) "вкл" else "выкл"}  (9)",
+        )
+        for ((row, value) in settings.withIndex()) {
+            labels += TextRenderer.ScreenLabel(
+                firstX,
+                quit.y + (24f + row * 10f) * s,
+                "${if (selected == row) "> " else ""}$value",
+                s * 0.7f,
+            )
+        }
+        text?.drawScreen(labels)
+        return listOfNotNull(resume, quit, links)
     }
 
     /**
@@ -1526,6 +1510,110 @@ class Hud(
                 TextRenderer.ScreenLabel(left, top + index * (textHeight + 1f), value, scale, color)
             },
         )
+    }
+
+    /**
+     * Полоса локаторов (`waypoint`, 0x8D): метки на компасе сверху.
+     *
+     * [markers] приходят уже с пеленгом: 0 — прямо по курсу, ±π — позади. Ваниль
+     * складывает метки в узкую полосу над хотбаром; мы рисуем ту же идею отрезком
+     * и цветными засечками, потому что спрайтов локатора у нас нет.
+     */
+    fun drawLocatorBar(markers: List<LocatorMarker>) {
+        if (markers.isEmpty()) return
+        val s = HudLayout.scale(height).toFloat()
+        val barWidth = 220f * s
+        val left = (width - barWidth) / 2f
+        val y = height * 0.055f
+        renderer.begin()
+        renderer.rect(left, y, barWidth, 2f * s, 0xFFFFFF, 0.30f)
+        // Центр — направление взгляда.
+        renderer.rect(left + barWidth / 2f - 1f * s, y - 2f * s, 2f * s, 6f * s, 0xFFFFFF, 0.55f)
+        for (marker in markers) {
+            val fraction = (marker.bearing / Math.PI.toFloat() + 1f) / 2f
+            val x = left + barWidth * fraction.coerceIn(0f, 1f)
+            renderer.rect(x - 1.5f * s, y - 3f * s, 3f * s, 8f * s, marker.color, 0.95f)
+        }
+        renderer.draw()
+        val labels = markers.take(3).map { marker ->
+            val fraction = (marker.bearing / Math.PI.toFloat() + 1f) / 2f
+            TextRenderer.ScreenLabel(
+                left + barWidth * fraction.coerceIn(0f, 1f) - 6f * s,
+                y + 5f * s,
+                "%.0f".format(marker.distance),
+                s * 0.6f,
+                marker.color,
+            )
+        }
+        text?.drawScreen(labels)
+    }
+
+    /**
+     * Экран ссылок сервера (`server_links`) и данных отчёта (`custom_report_details`).
+     *
+     * Ваниль открывает его из меню паузы; строки отчёта показываются под ссылками.
+     */
+    fun drawServerLinksScreen(
+        links: List<Pair<String, String>>,
+        details: List<Pair<String, String>>,
+    ) {
+        val s = HudLayout.scale(height).toFloat()
+        renderer.begin()
+        renderer.rect(0f, 0f, width.toFloat(), height.toFloat(), 0x101018, 0.72f)
+        val panel = HudRect(width * 0.10f, height * 0.10f, width * 0.80f, height * 0.80f)
+        renderer.rect(panel, 0x1C1C24, 0.95f)
+        renderer.draw()
+
+        val labels = ArrayList<TextRenderer.ScreenLabel>()
+        labels += TextRenderer.ScreenLabel(
+            panel.x + 10f * s,
+            panel.y + 10f * s,
+            "Ссылки сервера",
+            s * 1.2f,
+            0xFFFFFF,
+        )
+        var y = panel.y + 34f * s
+        for ((name, url) in links) {
+            labels += TextRenderer.ScreenLabel(panel.x + 12f * s, y, name, s, 0xFFD966)
+            y += 11f * s
+            labels += TextRenderer.ScreenLabel(panel.x + 20f * s, y, url, s * 0.8f, 0x9FC3E8)
+            y += 13f * s
+            if (y > panel.bottom - 26f * s) break
+        }
+        if (links.isEmpty()) {
+            labels += TextRenderer.ScreenLabel(panel.x + 12f * s, y, "Сервер ссылок не прислал", s, 0x9FB8D0)
+            y += 13f * s
+        }
+        if (details.isNotEmpty() && y < panel.bottom - 24f * s) {
+            labels += TextRenderer.ScreenLabel(
+                panel.x + 10f * s,
+                y + 4f * s,
+                "Данные отчёта о чате",
+                s,
+                0xFFFFFF,
+            )
+            y += 16f * s
+            for ((key, value) in details) {
+                val line = "$key: $value"
+                labels += TextRenderer.ScreenLabel(
+                    panel.x + 12f * s,
+                    y,
+                    line,
+                    s * 0.8f,
+                    0x9FB8D0,
+                )
+                y += 10f * s
+                if (y > panel.bottom - 16f * s) break
+            }
+        }
+        labels += TextRenderer.ScreenLabel(
+            panel.x + 10f * s,
+            panel.bottom - 16f * s,
+            "Esc — закрыть",
+            s * 0.8f,
+            0xFFFFFFFF.toInt(),
+        )
+        text?.drawScreen(labels)
     }
 
     /**

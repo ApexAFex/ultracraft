@@ -12,9 +12,9 @@ class ChunkSection(
     var blockLight: ByteArray? = null,
     /**
      * Биомы секции: 64 номера в сетке 4×4×4, индекс `(y shl 4) or (z shl 2) or x`.
-     * По ним считается цвет травы и листвы.
+     * По ним считается цвет травы и листвы. Меняются пакетом `chunks_biomes` (0x0D).
      */
-    val biomes: IntArray? = null,
+    var biomes: IntArray? = null,
 ) {
     init {
         require(blocks.size == 4096) { "Секция должна содержать 4096 блоков" }
@@ -181,6 +181,25 @@ class World(val minY: Int) {
         val sky = section.skyLight?.let { nibble(it, index) } ?: 0
         val block = section.blockLight?.let { nibble(it, index) } ?: 0
         return (block shl 4) or sky
+    }
+
+    /**
+     * Применяет `chunks_biomes` (0x0D): биомы уже загруженного чанка.
+     *
+     * Тело — координаты чанка и палитровые контейнеры по одному на секцию. Число секций
+     * берётся из самого чанка: у измерения оно своё.
+     *
+     * @return ключ чанка, если он загружен и биомы обновлены, иначе null.
+     */
+    @Synchronized
+    fun applyBiomes(update: BiomeUpdate): Long? {
+        val id = key(update.chunkX, update.chunkZ)
+        val column = chunks[id] ?: return null
+        val sections = parseBiomeSections(update.data, column.sections.size)
+        for (index in column.sections.indices) {
+            column.sections[index].biomes = sections[index]
+        }
+        return id
     }
 
     /**

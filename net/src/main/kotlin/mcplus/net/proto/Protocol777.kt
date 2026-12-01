@@ -82,6 +82,33 @@ object Protocol777 {
         /** `server_data` (0x58): MOTD и необязательная иконка сервера. */
         const val SERVER_DATA: Int = 0x58
 
+        /** `server_links` (0x8C) и `custom_report_details` (0x8B). */
+        const val SERVER_LINKS: Int = 0x8C
+        const val CUSTOM_REPORT_DETAILS: Int = 0x8B
+
+        /** `waypoint` (0x8D): метка-локатор в полосе направлений. */
+        const val WAYPOINT: Int = 0x8D
+
+        /** `bundle_delimiter` (0x00): границы набора пакетов. */
+        const val BUNDLE_DELIMITER: Int = 0x00
+
+        /** Камера и мир: `set_camera` (0x5F), `set_default_spawn_position` (0x63),
+         *  `set_simulation_distance` (0x71), `projectile_power` (0x8A). */
+        const val SET_CAMERA: Int = 0x5F
+        const val SET_DEFAULT_SPAWN_POSITION: Int = 0x63
+        const val SET_SIMULATION_DISTANCE: Int = 0x71
+        const val PROJECTILE_POWER: Int = 0x8A
+
+        /** Чат: `delete_chat` (0x1F) и `disguised_chat` (0x21). */
+        const val DELETE_CHAT: Int = 0x1F
+        const val DISGUISED_CHAT: Int = 0x21
+
+        /** `chunks_biomes` (0x0D): смена биомов уже загруженных чанков. */
+        const val CHUNKS_BIOMES: Int = 0x0D
+
+        /** `pong_response` (0x3F) — ответ на `ping_request`; замер задержки. */
+        const val PONG_RESPONSE: Int = 0x3F
+
         /** `select_advancements_tab` (0x57): вкладка достижений, которую открыть. */
         const val SELECT_ADVANCEMENTS_TAB: Int = 0x57
 
@@ -118,6 +145,9 @@ object Protocol777 {
         /** `ping` (0x3E) и серверный `pong` (0x2D): замер задержки. */
         const val PING: Int = 0x3E
         const val PONG_SERVERBOUND: Int = 0x2D
+
+        /** `ping_request` (0x26): наш запрос замера; ответ — `pong_response` (0x3F). */
+        const val PING_REQUEST_SERVERBOUND: Int = 0x26
 
         /** Cookie: запрос (0x15), сохранение (0x7A) и серверный ответ (0x15). */
         const val COOKIE_REQUEST: Int = 0x15
@@ -351,7 +381,6 @@ object Protocol777 {
         const val PLAYER_ACTION: Int = 0x29
         const val PLAYER_LOADED: Int = 0x2C
         const val SET_CARRIED_ITEM: Int = 0x36
-        const val SWING_ARM: Int = 0x3F
         const val USE_ITEM_ON: Int = 0x42
         const val USE_ITEM: Int = 0x43
         /** Выбор сделки в экране жителя: номер строки списка. */

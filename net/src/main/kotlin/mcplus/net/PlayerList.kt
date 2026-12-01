@@ -15,11 +15,24 @@ import java.util.concurrent.ConcurrentHashMap
  * Parsing is deliberately forgiving. The packet has eight independent optional sections and
  * one of them (chat session) is a nested optional structure whose shape changes between
  * releases; a body we cannot decode is dropped as a whole instead of half-applied.
+ *
+ * Раунд 131: добавлены отображаемое имя (компонент), флаг «в списке» и порядок в списке.
+ * Без них Tab показывал скрытых игроков и игнорировал серверные ники.
  */
 class PlayerList {
 
     private val names = ConcurrentHashMap<UUID, String>()
+
+    /** Отображаемое имя из компонента: uuid → текст. */
+    private val displayNames = ConcurrentHashMap<UUID, String>()
+
     private val latency = ConcurrentHashMap<UUID, Int>()
+
+    /** Игроки, которых сервер оставил в списке (`listed`). */
+    private val listed = ConcurrentHashMap.newKeySet<UUID>()
+
+    /** Серверный порядок сортировки: uuid → число. */
+    private val listOrder = ConcurrentHashMap<UUID, Int>()
 
     /** Ссылки на скины из свойства профиля `textures`: uuid → адрес картинки. */
     private val skins = ConcurrentHashMap<UUID, String>()
@@ -72,6 +85,11 @@ class PlayerList {
 
     fun nameOf(uuid: UUID): String? = names[uuid]
 
+    /** Имя для Tab: отображаемое, если сервер его прислал, иначе настоящее. */
+    fun tabNameOf(uuid: UUID): String = displayNames[uuid] ?: names[uuid] ?: ""
+
+    fun isListed(uuid: UUID): Boolean = uuid in listed
+
     /** Адрес скина игрока или null, если сервер его не присылал (оффлайн-режим). */
     fun skinUrl(uuid: UUID): String? = skins[uuid]
 
@@ -80,12 +98,28 @@ class PlayerList {
 
     fun uuids(): Set<UUID> = names.keys.toSet()
 
-    /** Имена игроков для табло (Tab). */
-    fun names(): List<String> = names.values.sorted()
+    /** Имена игроков для табло (Tab): только те, кого сервер оставил в списке. */
+    fun names(): List<String> = tabRows().map { it.first }
+
+    /**
+     * Строки Tab: имя и задержка.
+     *
+     * Сортировка — по серверному порядку, если он есть, иначе по имени: так Tab
+     * совпадает с ванильным, где порядок задаёт `player_info_update`.
+     */
+    fun tabRows(): List<Pair<String, Int?>> =
+        names.entries
+            .filter { it.key in listed }
+            .sortedWith(
+                compareBy(
+                    { listOrder[it.key] ?: Int.MAX_VALUE },
+                    { displayNames[it.key] ?: it.value },
+                ),
+            )
+            .map { (uuid, name) -> (displayNames[uuid] ?: name) to latency[uuid] }
 
     /** Имена с задержкой из `Player Info Update`; null — сервер ещё не присылал её. */
-    fun namesWithLatency(): List<Pair<String, Int?>> =
-        names.entries.sortedBy { it.value }.map { (uuid, name) -> name to latency[uuid] }
+    fun namesWithLatency(): List<Pair<String, Int?>> = tabRows()
 
     /** @return true when the packet was understood. */
     fun onPacket(packetId: Int, body: ByteArray): Boolean = when (packetId) {
@@ -101,6 +135,10 @@ class PlayerList {
         repeat(count) {
             val uuid = reader.readUuid()
             names.remove(uuid)
+            displayNames.remove(uuid)
+            latency.remove(uuid)
+            listed.remove(uuid)
+            listOrder.remove(uuid)
             skins.remove(uuid)
             slim.remove(uuid)
         }
@@ -112,11 +150,14 @@ class PlayerList {
         val count = reader.readVarInt()
         if (count < 0 || count > 1024) return false
 
-        val entries = ArrayList<Triple<UUID, String?, Int?>>(count)
+        val entries = ArrayList<Entry>(count)
         repeat(count) {
             val uuid = reader.readUuid()
             var name: String? = null
             var ping: Int? = null
+            var shown: String? = null
+            var isListed: Boolean? = null
+            var order: Int? = null
 
             if (actions and ADD_PLAYER != 0) {
                 name = reader.readString(16)
@@ -142,25 +183,47 @@ class PlayerList {
                 reader.readBytes(reader.readVarInt())                 // key signature
             }
             if (actions and UPDATE_GAME_MODE != 0) reader.readVarInt()
-            if (actions and UPDATE_LISTED != 0) reader.readVarInt()
+            // Флаг «в списке» — boolean, не VarInt: в байткоде сервера readBoolean.
+            if (actions and UPDATE_LISTED != 0) isListed = reader.readBoolean()
             if (actions and UPDATE_LATENCY != 0) ping = reader.readVarInt()
             if (actions and UPDATE_DISPLAY_NAME != 0 && reader.readBoolean()) {
-                NbtReader.read(reader) // custom name component, unused for now
+                shown = componentText(NbtReader.read(reader)).trim().ifEmpty { null }
             }
-            if (actions and UPDATE_LIST_ORDER != 0) reader.readVarInt()
+            if (actions and UPDATE_LIST_ORDER != 0) order = reader.readVarInt()
             if (actions and UPDATE_HAT != 0) reader.readBoolean()
 
-            entries += Triple(uuid, name, ping)
+            entries += Entry(uuid, name, ping, shown, isListed, order)
         }
 
         // Only touch the map once the whole packet decoded: a half-read list is worse than
         // no update at all.
-        for ((uuid, name, ping) in entries) {
-            if (name != null) names[uuid] = name
-            if (ping != null) latency[uuid] = ping
+        for (entry in entries) {
+            with(entry) {
+                if (name != null) {
+                    names[uuid] = name
+                    // Новый игрок по умолчанию в списке: флаг listed в этом же пакете
+                    // может его скрыть, поэтому решает явное значение, если оно есть.
+                    if (isListed != false) listed += uuid
+                }
+                if (shown != null) displayNames[uuid] = shown
+                if (ping != null) latency[uuid] = ping
+                if (isListed != null) {
+                    if (isListed) listed += uuid else listed -= uuid
+                }
+                if (order != null) listOrder[uuid] = order
+            }
         }
         return true
     }
+
+    private data class Entry(
+        val uuid: UUID,
+        val name: String?,
+        val ping: Int?,
+        val shown: String?,
+        val isListed: Boolean?,
+        val order: Int?,
+    )
 
     private companion object {
         const val ADD_PLAYER = 0x01

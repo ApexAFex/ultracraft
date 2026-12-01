@@ -412,6 +412,23 @@ private val POSE_FIELDS = listOf(
                 if (z and 15 == 15) pipeline.request(chunkX, chunkZ + 1)
             }
 
+            // Биомы чанков (`chunks_biomes`, 0x0D): меняем секции и пересобираем меш.
+            // Отдельная функция: тело `run` и без неё уже на пределе размера метода.
+            fun applyBiomeUpdates() {
+                while (true) {
+                    val biomes = session?.biomeUpdates?.poll() ?: break
+                    val key = world.applyBiomes(biomes)
+                    if (key != null) {
+                        remeshAround(biomes.chunkX * 16 + 8, world.minY, biomes.chunkZ * 16 + 8)
+                        if (debug) {
+                            println("Биомы: чанк ${biomes.chunkX}, ${biomes.chunkZ} обновлён")
+                        }
+                    } else if (debug) {
+                        println("Биомы: чанк ${biomes.chunkX}, ${biomes.chunkZ} ещё не загружен")
+                    }
+                }
+            }
+
             // The window is already open: chunks keep arriving and are meshed in the
             // background instead of blocking the start.
             val breakEvents = java.util.concurrent.ConcurrentLinkedQueue<PendingBreak>()
@@ -1428,6 +1445,8 @@ private val POSE_FIELDS = listOf(
 
                     /** Меню паузы (Escape), настройки и таймер звуков мобов. */
                     var paused = pauseAtStart
+                    /** Экран ссылок сервера (`server_links`) поверх меню паузы. */
+                    var linksOpen = false
                     var baseFov = Settings.fov
                     var volume = Settings.volume
                     var viewDistance = Settings.viewDistance
@@ -1559,6 +1578,8 @@ private val POSE_FIELDS = listOf(
 
                     while (!GLFW.glfwWindowShouldClose(window)) {
                         input.update()
+                        // Замер задержки: раз в секунду, как ваниль (1-29).
+                        session?.maybePing()
                         // В режиме проверки книга открыта с самого начала: держим курсор на
                         // первой иконке, иначе снимок покажет пустую подсказку.
                         if (startRecipeBook) {
@@ -1890,6 +1911,7 @@ private val POSE_FIELDS = listOf(
                                 advancementsOpen -> advancementsOpen = false
                                 statisticsOpen -> statisticsOpen = false
                                 recipeBookOpen -> recipeBookOpen = false
+                                linksOpen -> linksOpen = false
                                 dead -> Unit
                                 paused -> paused = false
                                 else -> paused = true
@@ -2795,6 +2817,20 @@ private val POSE_FIELDS = listOf(
                                 camera.pitch = -camera.pitch
                             }
                         }
+
+                        // Наблюдение (`set_camera`, 0x5F): камера живёт у чужой сущности.
+                        // Углы протокола обратны нашим (см. CameraAngles.protocolYaw).
+                        fun applySpectateCamera() {
+                            val watchedId = session?.cameraEntityId ?: return
+                            val watched = tracker.byId(watchedId) ?: return
+                            camera.x = watched.x
+                            camera.y = watched.y + 1.62
+                            camera.z = watched.z
+                            camera.yaw = Math.toRadians(-watched.yaw.toDouble()).toFloat()
+                            camera.pitch = Math.toRadians(-watched.pitch.toDouble()).toFloat()
+                            camera.roll = 0f
+                        }
+                        applySpectateCamera()
 
                         // Upload at most a few finished meshes per frame: the GL calls
                         // themselves cost time, and a burst would be just another stutter.
@@ -4553,6 +4589,9 @@ private val POSE_FIELDS = listOf(
                                 remeshAround(transient.x, transient.y, transient.z)
                             }
                         }
+                        // Биомы чанков и временные блоки: обе очереди обрабатываются здесь,
+                        // чтобы меш пересобирался в том же кадре.
+                        applyBiomeUpdates()
                         // Остановка звука с сервера (`stop_sound`).
                         while (true) {
                             val stop = session?.stopSounds?.poll() ?: break
@@ -5099,8 +5138,7 @@ private val POSE_FIELDS = listOf(
                         }
                         // Отладка и табло: по флагу (для снимков) или по клавише Tab.
                         if (debug) {
-                            hud.drawDebug(
-                                listOf(
+                            fun buildDebugLines(): List<String> = listOf(
                                     "Кадров в секунду: $fps",
                                     "Координаты: %.2f, %.2f, %.2f".format(player.x, player.y, player.z),
                                     "Режим: ${session?.joinResult?.joinGame?.gameModeName ?: "?"}",
@@ -5152,6 +5190,30 @@ private val POSE_FIELDS = listOf(
                                         kotlin.math.floor(player.z).toInt(),
                                     ),
                                     "Радиус сервера: ${session?.serverChunkRadius ?: -1} чанков",
+                                    "Задержка: ${session?.pingMillis?.let { "$it мс" } ?: "?"}",
+                                    "Симуляция: ${session?.simulationDistance ?: "?"} чанков",
+                                    "Камера: " + (
+                                        session?.cameraEntityId?.let { id ->
+                                            val type = entities.firstOrNull { it.id == id }?.let {
+                                                entityTypes.nameOf(it.type)
+                                            }
+                                            "наблюдение за ${type ?: "сущностью $id"}"
+                                        } ?: "своя"
+                                        ),
+                                    "Возрождение: " + (
+                                        session?.defaultSpawn?.let {
+                                            "${it.dimension.substringAfter(':')} ${it.x}, ${it.y}, ${it.z}"
+                                        } ?: "—"
+                                        ),
+                                    "Метки-локаторы: ${session?.waypoints?.size ?: 0}" + (
+                                        mcplus.net.waypointLabel(
+                                            session?.waypoints?.snapshot().orEmpty(),
+                                            camera.x, camera.y, camera.z,
+                                        )?.let { ", ближайшая $it" } ?: ""
+                                        ),
+                                    "Ссылки сервера: ${session?.serverLinks?.size ?: 0}, " +
+                                        "полей отчёта: ${session?.reportDetails?.size ?: 0}",
+                                    "Границ наборов: ${session?.bundleDelimiters ?: 0}",
                                     "Сторона: " + CameraAngles.side(camera.yaw),
                                     "Вид: " + when (cameraMode) {
                                         0 -> "от первого лица"
@@ -5170,19 +5232,59 @@ private val POSE_FIELDS = listOf(
                                         val durability = session?.heldDurability()
                                         if (durability != null) "$name ${durability.first}/${durability.second}" else name
                                     } ?: "—"),
-                                ),
-                            )
+                                )
+                            hud.drawDebug(buildDebugLines())
                         }
+                        // Полоса локаторов (`waypoint`, 0x8D): пеленг от направления взгляда.
+                        fun collectLocatorMarkers(): List<LocatorMarker> {
+                            val list = ArrayList<LocatorMarker>()
+                            for (waypoint in session?.waypoints?.snapshot().orEmpty()) {
+                                val bearing: Float
+                                val distance: Double
+                                if (waypoint.type == mcplus.net.WaypointType.AZIMUTH) {
+                                    val angle = waypoint.azimuth ?: continue
+                                    bearing = Math.toRadians(angle.toDouble()).toFloat() - camera.yaw
+                                    distance = 0.0
+                                } else {
+                                    val wx = waypoint.x ?: continue
+                                    val wz = waypoint.z ?: continue
+                                    val dy = (waypoint.y ?: camera.y) - camera.y
+                                    val dx = wx - camera.x
+                                    val dz = wz - camera.z
+                                    distance = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+                                    bearing = kotlin.math.atan2(dx, dz).toFloat() - camera.yaw
+                                }
+                                // Приводим пеленг к (-π, π]: 0 — вперёд, ±π — позади.
+                                val full = (2 * Math.PI).toFloat()
+                                var normalized = (bearing + Math.PI.toFloat()) % full
+                                if (normalized < 0) normalized += full
+                                normalized -= Math.PI.toFloat()
+                                list += LocatorMarker(
+                                    bearing = normalized,
+                                    distance = distance,
+                                    color = waypoint.color ?: 0xFFD966,
+                                )
+                            }
+                            return list
+                        }
+                        if ((session?.waypoints?.size ?: 0) > 0) {
+                            val waypointMarks = collectLocatorMarkers()
+                            if (waypointMarks.isNotEmpty()) hud.drawLocatorBar(waypointMarks)
+                        }
+
                         if (showTab || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_TAB) == GLFW.GLFW_PRESS) {
                             hud.drawTabList(
                                 playerList.namesWithLatency().map { (name, ping) ->
                                     // Цвет команды важнее цвета пинга: в ванили имя в Tab
                                     // красится цветом команды, если она задана.
                                     val color = playerList.teamColorOf(name)
+                                    // Своё измерение (`ping_request`) заменяет серверное,
+                                    // если сервер задержку не прислал (1-29).
+                                    val shownPing = ping?.takeIf { it >= 0 } ?: session?.pingMillis
                                     if (color != null) {
                                         name to color
-                                    } else if (ping != null && ping >= 0) {
-                                        "$name  $ping ms" to pingColor(ping)
+                                    } else if (shownPing != null && shownPing >= 0) {
+                                        "$name  $shownPing ms" to pingColor(shownPing)
                                     } else {
                                         name to pingColor(-1)
                                     }
@@ -5263,12 +5365,15 @@ private val POSE_FIELDS = listOf(
                                 (entitiesVolume * 100).toInt(),
                                 (ambientVolume * 100).toInt(),
                                 Settings.subtitles,
+                                linksAvailable = !session?.serverLinks.isNullOrEmpty(),
                             )
                             if (input.clickRequested) {
                                 when {
                                     buttons[0].contains(input.mouseX, input.mouseY) -> paused = false
                                     buttons[1].contains(input.mouseX, input.mouseY) ->
                                         GLFW.glfwSetWindowShouldClose(window, true)
+                                    buttons.getOrNull(2)?.contains(input.mouseX, input.mouseY) == true ->
+                                        linksOpen = true
                                 }
                             }
                             // Цифры 1–9 выбирают строку, стрелки меняют её значение.
@@ -5324,6 +5429,14 @@ private val POSE_FIELDS = listOf(
                             settingUpWasDown = upKey
                             settingDownWasDown = downKey
                             sound.masterVolume = volume
+                        }
+                        // Экран ссылок сервера и данных отчёта (`server_links`, 0x8C).
+                        if (linksOpen) {
+                            hud.drawServerLinksScreen(
+                                session?.serverLinks?.map { it.label to it.url } ?: emptyList(),
+                                session?.reportDetails?.map { it.key to it.value } ?: emptyList(),
+                            )
+                            if (input.clickRequested) linksOpen = false
                         }
                         if (underwater) hud.drawWaterOverlay(0.3f)
                         // Слепота и тьма гасят экран: без этого эффект был виден только значком.

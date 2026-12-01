@@ -278,6 +278,56 @@ class Session internal constructor(
     var serverBrand: String = "?"
         private set
 
+    /** Ссылки сервера (`server_links`): показываются на экране ссылок. */
+    @Volatile
+    var serverLinks: List<ServerLinkEntry> = emptyList()
+        private set
+
+    /** Данные отчёта о чате (`custom_report_details`): ключ → значение. */
+    @Volatile
+    var reportDetails: Map<String, String> = emptyMap()
+        private set
+
+    /** Метки-локаторы (`waypoint`): набор меняется в потоке сети, читается в кадре. */
+    val waypoints = Waypoints()
+
+    /** За кем наблюдает камера (`set_camera`); null — своя камера, как обычно. */
+    @Volatile
+    var cameraEntityId: Int? = null
+        private set
+
+    /** Точка возрождения по умолчанию (`set_default_spawn_position`). */
+    @Volatile
+    var defaultSpawn: DefaultSpawnPoint? = null
+        private set
+
+    /** Радиус симуляции из `set_simulation_distance`. */
+    @Volatile
+    var simulationDistance: Int? = null
+        private set
+
+    /** Сила снарядов по номеру сущности (`projectile_power`). */
+    val projectilePowers = java.util.concurrent.ConcurrentHashMap<Int, Double>()
+
+    /** Измеренная задержка из `ping_request` → `pong_response`, мс. */
+    @Volatile
+    var pingMillis: Int? = null
+        private set
+
+    private val pingSent = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+    private var lastPingAtMillis = 0L
+
+    /** Биомы чанков (`chunks_biomes`): рендер обновляет секции и пересобирает меш. */
+    val biomeUpdates = java.util.concurrent.ConcurrentLinkedQueue<BiomeUpdate>()
+
+    /** Сколько раз пришёл `bundle_delimiter`: пачки пакетов на проводе. */
+    @Volatile
+    var bundleDelimiters: Int = 0
+        private set
+
+    /** Номер следующей подписи в нашей очереди: `delete_chat` ссылается именно на него. */
+    private val signatureIds = java.util.concurrent.atomic.AtomicInteger()
+
     /** Cookie, сохранённые сервером (`store_cookie`). */
     val cookies = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
@@ -340,6 +390,33 @@ class Session internal constructor(
                 ByteWriter().writeString("minecraft:brand").writeBytes(payload).toByteArray(),
             ),
         )
+    }
+
+    /**
+     * Замер задержки: `ping_request` (0x26) и ответ `pong_response` (0x3F).
+     *
+     * Ваниль шлёт запрос раз в секунду; тело запроса и ответа — одно и то же **long**
+     * (`System.nanoTime`), поэтому перепутать ответы нельзя. Задержка показывается
+     * в Tab и F3 вместо серверного значения, когда она есть.
+     */
+    fun maybePing(nowMillis: Long = System.currentTimeMillis()) {
+        if (nowMillis - lastPingAtMillis < PING_INTERVAL_MS) return
+        lastPingAtMillis = nowMillis
+        val sentAt = System.nanoTime()
+        pingSent[sentAt] = sentAt
+        if (pingSent.size > 64) {
+            val oldest = sentAt - 64_000_000_000L
+            pingSent.keys.removeIf { it < oldest }
+        }
+        runCatching {
+            send(Packet(Protocol777.Play.PING_REQUEST_SERVERBOUND, pingRequestBody(sentAt)))
+        }
+    }
+
+    private fun readPong(body: ByteArray) {
+        val sentAt = runCatching { readPongResponse(body) }.getOrNull() ?: return
+        pingSent.remove(sentAt) ?: return
+        pingMillis = ((System.nanoTime() - sentAt) / 1_000_000L).toInt().coerceAtLeast(0)
     }
 
     /** Сложность мира (`change_difficulty`). */
@@ -460,6 +537,8 @@ class Session internal constructor(
                         // После смерти транспорта больше нет: иначе клиент продолжал бы
                         // держать камеру на сущности, которой уже не существует.
                         ridingId = null
+                        // Наблюдение после возрождения не сохраняется: камера снова своя.
+                        cameraEntityId = null
                         // Сам `respawn` нужен и рендеру: он переключает измерение.
                         if (packet.id == Protocol777.Play.RESPAWN) {
                             runCatching { readSpawnInfo(ByteReader(packet.body)) }.onSuccess {
@@ -479,9 +558,34 @@ class Session internal constructor(
                     readSystemChatStyled(packet.body)?.let { chat.add(it) }
 
                 Protocol777.Play.PLAYER_CHAT ->
-                    readPlayerChat(packet.body)?.let { (sender, text) ->
-                        val name = players.nameOf(sender) ?: sender.toString().take(8)
-                        chat.add(StyledText.plain("<$name> ") + StyledText(stringRuns(text)))
+                    readPlayerChat(packet.body)?.let { message ->
+                        val name = players.nameOf(message.sender) ?: message.sender.toString().take(8)
+                        // Номер подписи — порядок получения подписанных сообщений, как в
+                        // ванильном кеше подписей: на него ссылается `delete_chat`.
+                        val signatureId = if (message.signatureHex != null) {
+                            signatureIds.getAndIncrement()
+                        } else {
+                            null
+                        }
+                        chat.add(
+                            StyledText.plain("<$name> ") + StyledText(stringRuns(message.text)),
+                            signatureId = signatureId,
+                            signatureHex = message.signatureHex,
+                        )
+                    }
+
+                Protocol777.Play.DISGUISED_CHAT ->
+                    runCatching { readDisguisedChat(packet.body) }.onSuccess { message ->
+                        chat.add(StyledText.plain("${message.name}: ") + message.message)
+                        println("Чат (замаскированный): ${message.name}: ${message.message.text}")
+                    }
+
+                Protocol777.Play.DELETE_CHAT ->
+                    runCatching { readDeleteChat(packet.body) }.onSuccess { deleted ->
+                        val removed = chat.remove(deleted.signatureId, deleted.signatureHex)
+                        if (!removed) {
+                            log("Удаление чата: подпись ${deleted.signatureId ?: "полная"} не найдена")
+                        }
                     }
 
                 Protocol777.Play.SET_TIME, Protocol777.Play.GAME_EVENT ->
@@ -655,6 +759,63 @@ class Session internal constructor(
                             ),
                         )
                     }
+
+                Protocol777.Play.PONG_RESPONSE -> runCatching { readPong(packet.body) }
+
+                Protocol777.Play.BUNDLE_DELIMITER -> bundleDelimiters++
+
+                Protocol777.Play.SERVER_LINKS ->
+                    runCatching { readServerLinks(packet.body) }.onSuccess { links ->
+                        serverLinks = links
+                        if (links.isNotEmpty()) println("Ссылки сервера: ${links.size}")
+                    }
+
+                Protocol777.Play.CUSTOM_REPORT_DETAILS ->
+                    runCatching { readCustomReportDetails(packet.body) }
+                        .onSuccess { reportDetails = it }
+
+                Protocol777.Play.WAYPOINT ->
+                    runCatching { readWaypoint(packet.body) }.onSuccess { update ->
+                        if (waypoints.apply(update)) {
+                            println(
+                                "Метка-локатор: ${update.id.take(8)}, вид ${update.type}, " +
+                                    "всего ${waypoints.size}",
+                            )
+                        }
+                    }
+
+                Protocol777.Play.SET_CAMERA ->
+                    runCatching { readSetCamera(packet.body) }.onSuccess { id ->
+                        cameraEntityId = if (id == joinResult.joinGame.entityId) null else id
+                        println(
+                            if (cameraEntityId == null) {
+                                "Камера: своя"
+                            } else {
+                                "Камера: наблюдение за сущностью $id"
+                            },
+                        )
+                    }
+
+                Protocol777.Play.SET_DEFAULT_SPAWN_POSITION ->
+                    runCatching { readDefaultSpawn(packet.body) }.onSuccess { defaultSpawn = it }
+
+                Protocol777.Play.SET_SIMULATION_DISTANCE ->
+                    runCatching { readSimulationDistance(packet.body) }
+                        .onSuccess { simulationDistance = it }
+
+                Protocol777.Play.PROJECTILE_POWER ->
+                    runCatching { readProjectilePower(packet.body) }
+                        .onSuccess { projectilePowers[it.entityId] = it.acceleration }
+
+                Protocol777.Play.CHUNKS_BIOMES ->
+                    runCatching { readBiomeUpdates(packet.body) }
+                        .onSuccess { updates ->
+                            for (update in updates) {
+                                println("Биомы: пакет для чанка ${update.chunkX}, ${update.chunkZ}")
+                                biomeUpdates += update
+                            }
+                        }
+                        .onFailure { println("Биомы: пакет не разобран — ${it.message}") }
 
                 Protocol777.Play.COOKIE_REQUEST ->
                     runCatching {
@@ -1263,6 +1424,9 @@ class Session internal constructor(
 
         /** Слот результата в меню крафта — и в инвентаре, и у верстака он нулевой. */
         const val RESULT_MENU_SLOT = 0
+
+        /** Ваниль шлёт `ping_request` раз в секунду. */
+        const val PING_INTERVAL_MS = 1_000L
     }
 }
 

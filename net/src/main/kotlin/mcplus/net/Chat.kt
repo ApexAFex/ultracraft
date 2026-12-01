@@ -11,6 +11,10 @@ data class ChatLine(
     val atNanos: Long,
     /** Цвет каждого куска; пустой список — рисовать белым. */
     val runs: List<StyledRun> = emptyList(),
+    /** Номер подписи в нашей очереди: по нему `delete_chat` находит строку. */
+    val signatureId: Int? = null,
+    /** Полная подпись (hex): второй способ найти сообщение при удалении. */
+    val signatureHex: String? = null,
 )
 
 /**
@@ -28,12 +32,37 @@ class ChatLog(private val capacity: Int = 200) {
         add(StyledText.plain(text), atNanos)
     }
 
-    fun add(styled: StyledText, atNanos: Long = System.nanoTime()) {
+    fun add(
+        styled: StyledText,
+        atNanos: Long = System.nanoTime(),
+        signatureId: Int? = null,
+        signatureHex: String? = null,
+    ) {
         val clean = styled.text.trim()
         if (clean.isEmpty()) return
         synchronized(lines) {
-            lines.addLast(ChatLine(clean, atNanos, styled.runs))
+            lines.addLast(ChatLine(clean, atNanos, styled.runs, signatureId, signatureHex))
             while (lines.size > capacity) lines.removeFirst()
+        }
+    }
+
+    /**
+     * Удаляет строку по подписи (`delete_chat`).
+     *
+     * Сервер присылает либо номер подписи в очереди, либо полные 256 байт. Ищем
+     * с конца: удаляется обычно только что показанное сообщение.
+     *
+     * @return true, если строка была и её убрали.
+     */
+    fun remove(signatureId: Int?, signatureHex: String?): Boolean {
+        if (signatureId == null && signatureHex == null) return false
+        synchronized(lines) {
+            val matched = lines.lastOrNull { line ->
+                (signatureId != null && line.signatureId == signatureId) ||
+                    (signatureHex != null && line.signatureHex == signatureHex)
+            } ?: return false
+            lines.remove(matched)
+            return true
         }
     }
 
@@ -73,18 +102,31 @@ internal fun readSystemChatStyled(body: ByteArray): StyledText? {
 /**
  * `Player Chat` (0x42): подписанное сообщение игрока.
  *
- * Читаем только начало пакета — отправителя и текст: остальное (подпись, время, маска
- * фильтра, оформление чата) нужно для проверки подписей и для ванильных форматов вроде
- * «[Мир] Ник: текст». Пакет length-delimited, поэтому остаток можно не разбирать.
+ * Читаем начало пакета: отправителя, номер сообщения в цепочке отправителя и текст.
+ * Полная подпись (256 байт) сохраняется только если она есть: по ней `delete_chat`
+ * может убрать строку. Остальное (время, соль, маска фильтра, оформление чата) не нужно.
  */
-internal fun readPlayerChat(body: ByteArray): Pair<UUID, String>? {
+data class PlayerChatMessage(
+    val sender: UUID,
+    val text: String,
+    /** Номер сообщения в цепочке отправителя — второй признак для удаления. */
+    val perSenderIndex: Int,
+    /** Полная подпись в hex или null, если сервер её не прислал. */
+    val signatureHex: String?,
+)
+
+internal fun readPlayerChat(body: ByteArray): PlayerChatMessage? {
     val reader = ByteReader(body)
     reader.readVarInt()                                   // global index
     val sender = reader.readUuid()
-    reader.readVarInt()                                   // per-sender index
-    if (reader.readBoolean()) repeat(SIGNATURE_BYTES) { reader.readByte() }
+    val perSenderIndex = reader.readVarInt()
+    val signatureHex = if (reader.readBoolean()) {
+        reader.readBytes(SIGNATURE_BYTES).joinToString("") { "%02x".format(it) }
+    } else {
+        null
+    }
     val content = reader.readString(MAX_MESSAGE)
-    return sender to content
+    return PlayerChatMessage(sender, content, perSenderIndex, signatureHex)
 }
 
 /**
