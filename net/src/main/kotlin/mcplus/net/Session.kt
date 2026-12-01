@@ -291,6 +291,52 @@ class Session internal constructor(
     /** Метки-локаторы (`waypoint`): набор меняется в потоке сети, читается в кадре. */
     val waypoints = Waypoints()
 
+    /** Подсказки команд: ответ сервера применяется в кадре, когда игрок нажал Tab. */
+    private val suggestions = java.util.concurrent.ConcurrentLinkedQueue<CommandSuggestions>()
+
+    /** Свои варианты дополнения чата из `custom_chat_completions`. */
+    val customCompletions = CustomCompletions()
+
+    private val suggestionIds = java.util.concurrent.atomic.AtomicInteger()
+
+    /**
+     * Просит сервер подсказать продолжение [text] (`command_suggestion`, 0x0F).
+     *
+     * Номер транзакции нужен, чтобы отличить ответ на этот запрос от ответа на прошлый:
+     * сервер возвращает его же.
+     */
+    fun requestCommandSuggestions(text: String) {
+        runCatching {
+            send(
+                Packet(
+                    Protocol777.Play.COMMAND_SUGGESTION_SERVERBOUND,
+                    commandSuggestionBody(suggestionIds.incrementAndGet(), text),
+                ),
+            )
+        }
+    }
+
+    /** Забирает готовый ответ на запрос подсказок; null — ответа ещё нет. */
+    fun pollCommandSuggestions(): CommandSuggestions? = suggestions.poll()
+
+    /**
+     * Подтверждает полученные сообщения чата (`chat_ack`, 0x06).
+     *
+     * Тело — один VarInt: сколько сообщений подтверждено с прошлого раза. Без этого
+     * сервер считает, что клиент их не получил, и может ограничивать чат.
+     */
+    fun sendChatAck(offset: Int = 1) {
+        if (offset <= 0) return
+        runCatching {
+            send(
+                Packet(
+                    Protocol777.Play.CHAT_ACK_SERVERBOUND,
+                    ByteWriter().writeVarInt(offset).toByteArray(),
+                ),
+            )
+        }
+    }
+
     /** За кем наблюдает камера (`set_camera`); null — своя камера, как обычно. */
     @Volatile
     var cameraEntityId: Int? = null
@@ -572,6 +618,8 @@ class Session internal constructor(
                             signatureId = signatureId,
                             signatureHex = message.signatureHex,
                         )
+                        // Сообщение получено и показано — подтверждаем его серверу.
+                        sendChatAck()
                     }
 
                 Protocol777.Play.DISGUISED_CHAT ->
@@ -816,6 +864,14 @@ class Session internal constructor(
                             }
                         }
                         .onFailure { println("Биомы: пакет не разобран — ${it.message}") }
+
+                Protocol777.Play.COMMAND_SUGGESTIONS ->
+                    runCatching { readCommandSuggestions(packet.body) }
+                        .onSuccess { suggestions += it }
+
+                Protocol777.Play.CUSTOM_CHAT_COMPLETIONS ->
+                    runCatching { readCustomChatCompletions(packet.body) }
+                        .onSuccess { customCompletions.apply(it) }
 
                 Protocol777.Play.COOKIE_REQUEST ->
                     runCatching {

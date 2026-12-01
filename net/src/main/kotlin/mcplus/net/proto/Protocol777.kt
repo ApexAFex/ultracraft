@@ -109,6 +109,10 @@ object Protocol777 {
         /** `pong_response` (0x3F) — ответ на `ping_request`; замер задержки. */
         const val PONG_RESPONSE: Int = 0x3F
 
+        /** `command_suggestions` (0x0F) и `custom_chat_completions` (0x17). */
+        const val COMMAND_SUGGESTIONS: Int = 0x0F
+        const val CUSTOM_CHAT_COMPLETIONS: Int = 0x17
+
         /** `select_advancements_tab` (0x57): вкладка достижений, которую открыть. */
         const val SELECT_ADVANCEMENTS_TAB: Int = 0x57
 
@@ -148,6 +152,12 @@ object Protocol777 {
 
         /** `ping_request` (0x26): наш запрос замера; ответ — `pong_response` (0x3F). */
         const val PING_REQUEST_SERVERBOUND: Int = 0x26
+
+        /** `command_suggestion` (0x0F): запрос подсказок по текущей строке. */
+        const val COMMAND_SUGGESTION_SERVERBOUND: Int = 0x0F
+
+        /** `chat_ack` (0x06): сколько сообщений чата мы подтвердили (VarInt). */
+        const val CHAT_ACK_SERVERBOUND: Int = 0x06
 
         /** Cookie: запрос (0x15), сохранение (0x7A) и серверный ответ (0x15). */
         const val COOKIE_REQUEST: Int = 0x15

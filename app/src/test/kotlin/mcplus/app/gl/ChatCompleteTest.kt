@@ -35,4 +35,23 @@ class ChatCompleteTest {
         assertTrue(chat.complete(listOf("mcplus")))
         assertEquals("msg mcplus ", chat.text)
     }
+
+    @Test
+    fun `server suggestion replaces its own range`() {
+        val chat = ChatInput()
+        chat.openCommand()
+        for (character in "give min") chat.type(character)
+        // Сервер сказал: заменить 3 символа с позиции 6 («min») на «minecraft:stone».
+        assertTrue(chat.applySuggestion(6, 3, "minecraft:stone"))
+        assertEquals("/give minecraft:stone", chat.text)
+    }
+
+    @Test
+    fun `a range outside the line is clamped`() {
+        val chat = ChatInput()
+        chat.openCommand()
+        for (character in "g") chat.type(character)
+        assertTrue(chat.applySuggestion(0, 99, "give"))
+        assertEquals("give", chat.text)
+    }
 }

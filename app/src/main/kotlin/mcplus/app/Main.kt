@@ -940,6 +940,8 @@ private fun windowCommand(args: List<String>) {
     var chestOpenAt: Triple<Int, Int, Int>? = null
     var debug = false
     var showTab = false
+    /** Текст для проверки подсказок команд: открыть чат и запросить продолжение. */
+    var suggestText: String? = null
     var startAdvancements = false
     /** Взять первое невыполненное достижение под отслеживание (`--track`). */
     var trackAtStart = false
@@ -1002,6 +1004,7 @@ private fun windowCommand(args: List<String>) {
             "--protocol-report" -> protocolReport = true
             "--packet-dump" -> packetDumpDir = args.getOrNull(++index) ?: fail("--packet-dump ждёт каталог")
             "--tab" -> showTab = true
+            "--suggest" -> suggestText = args.getOrNull(++index) ?: fail("--suggest ждёт текст")
             "--advancements" -> startAdvancements = true
             "--track" -> trackAtStart = true
             "--leash" -> leashAtFrame = args.getOrNull(++index)?.toIntOrNull() ?: 1200
@@ -1155,6 +1158,7 @@ private fun windowCommand(args: List<String>) {
             chestOpenAt = chestOpenAt,
             debug = debug,
             showTab = showTab,
+            suggestText = suggestText,
             startAdvancements = startAdvancements,
             trackAtStart = trackAtStart,
             leashAtFrame = leashAtFrame,
@@ -1682,6 +1686,7 @@ private fun printUsage() {
           --walk         идти вперёд всё время (проверка шагов вторым клиентом)
           --debug        отладочные строки F3 (FPS, координаты, чанки)
           --tab          список игроков по Tab
+          --suggest TEXT открыть чат с текстом и запросить подсказки команд
           --advancements открыть экран достижений (клавиша L в игре)
           --track        отслеживать первое невыполненное достижение (клавиша J)
           --leash N      на кадре N правый клик по ближайшему мобу (проверка поводка)

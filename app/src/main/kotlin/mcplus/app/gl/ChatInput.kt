@@ -24,6 +24,9 @@ class ChatInput(private val maxLength: Int = 256) {
     /** Открывает команду: строка сразу начинается со «/». */
     fun openCommand() = openWith("/")
 
+    /** Открывает ввод с готовым текстом (проверка подсказок без ручного набора). */
+    fun openWithText(value: String) = openWith(value)
+
     private fun openWith(initial: String) {
         open = true
         text = initial
@@ -71,6 +74,24 @@ class ChatInput(private val maxLength: Int = 256) {
         val matches = candidates.filter { it.startsWith(prefix, ignoreCase = true) }
         if (matches.size != 1) return false
         text = text.substring(0, start) + matches.first() + " "
+        return true
+    }
+
+    /**
+     * Вставляет подсказку сервера в диапазон [start, start + length).
+     *
+     * Сервер сам говорит, какой кусок строки заменяется (`command_suggestions`), поэтому
+     * не нужно угадывать «последнее слово»: подсказка встаёт ровно на место.
+     *
+     * @return true, если текст изменился.
+     */
+    fun applySuggestion(start: Int, length: Int, replacement: String): Boolean {
+        if (!open) return false
+        val from = start.coerceIn(0, text.length)
+        val to = (start + length).coerceIn(from, text.length)
+        val updated = text.substring(0, from) + replacement + text.substring(to)
+        if (updated == text) return false
+        text = updated.take(maxLength)
         return true
     }
 

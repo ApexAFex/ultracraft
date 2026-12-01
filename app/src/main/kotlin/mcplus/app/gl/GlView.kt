@@ -57,12 +57,6 @@ object GlView {
         ArmorLook.Piece.BOOTS,
     )
 
-    /** Команды для дополнения по Tab после «/». */
-    private val COMMANDS = listOf(
-        "help", "list", "me", "msg", "tell", "time", "weather", "tp", "gamemode",
-        "give", "summon", "kill", "seed", "spawnpoint", "setworldspawn", "clear",
-    )
-
     /** Блок, который только что стал воздухом: из него сыплются кусочки. */
     private class PendingBreak(val x: Int, val y: Int, val z: Int, val state: Int)
 
@@ -253,6 +247,8 @@ private val POSE_FIELDS = listOf(
         /** Показать отладочные строки (F3) и список игроков (Tab). */
         debug: Boolean = false,
         showTab: Boolean = false,
+        /** Открыть чат с этим текстом и запросить подсказки (`--suggest`). */
+        suggestText: String? = null,
         /** Открыть экран достижений сразу (проверка без клавиатуры). */
         startAdvancements: Boolean = false,
         /** Отслеживать первое невыполненное достижение сразу (`--track`). */
@@ -1442,6 +1438,8 @@ private val POSE_FIELDS = listOf(
                     /** Прокрутка чата (PageUp/PageDown) и скрытый F1 интерфейс. */
                     var chatScroll = 0
                     var hudHidden = false
+                    /** Запрос подсказок для `--suggest` уже отправлен. */
+                    var suggestSent = false
 
                     /** Меню паузы (Escape), настройки и таймер звуков мобов. */
                     var paused = pauseAtStart
@@ -1585,6 +1583,13 @@ private val POSE_FIELDS = listOf(
                         if (startRecipeBook) {
                             val hudScale = HudLayout.scale(height).toFloat()
                             input.warpCursor((136f * hudScale).toDouble(), (62f * hudScale).toDouble())
+                        }
+                        // Проверка автодополнения без клавиатуры: открыть чат с текстом
+                        // и попросить сервер подсказать продолжение.
+                        if (suggestText != null && !suggestSent) {
+                            chat.openWithText(suggestText)
+                            session?.requestCommandSuggestions(suggestText)
+                            suggestSent = true
                         }
 
                         // Покадровая анимация текстур: вода, лава и огонь меняют слой атласа,
@@ -1941,12 +1946,25 @@ private val POSE_FIELDS = listOf(
                         // становятся текстом, поэтому движение и хотбар ниже отключаются.
                         if (chat.open) {
                             if (input.tabCompleteRequested) {
-                                val candidates = if (chat.text.startsWith("/")) {
-                                    COMMANDS
+                                if (chat.text.startsWith("/")) {
+                                    // Команды и их аргументы знает только сервер: у него
+                                    // дерево Brigadier и контекст (ник, координаты, предметы).
+                                    session?.requestCommandSuggestions(chat.text)
                                 } else {
-                                    playerList.names()
+                                    val custom = session?.customCompletions?.snapshot().orEmpty()
+                                    chat.complete(playerList.names() + custom)
                                 }
-                                chat.complete(candidates)
+                            }
+                            // Ответ на запрос подсказок: заменяем ровно тот кусок, который
+                            // назвал сервер (`start` и `length`), а не последнее слово.
+                            session?.pollCommandSuggestions()?.let { answer ->
+                                println(
+                                    "Подсказки (${answer.entries.size}): " +
+                                        answer.entries.take(8).joinToString { it.text },
+                                )
+                                answer.entries.firstOrNull()?.let { entry ->
+                                    chat.applySuggestion(answer.start, answer.length, entry.text)
+                                }
                             }
                             // PageUp листает историю вверх, PageDown — обратно к свежим строкам.
                             if (input.chatScrollUpRequested) {
