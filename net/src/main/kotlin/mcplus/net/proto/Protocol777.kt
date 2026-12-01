@@ -125,6 +125,12 @@ object Protocol777 {
         /** `start_configuration` (0x78): сервер возвращает клиент в фазу конфигурации. */
         const val START_CONFIGURATION: Int = 0x78
 
+        /** `mount_screen_open` (0x2A): экран лошади/ламы. */
+        const val MOUNT_SCREEN_OPEN: Int = 0x2A
+
+        /** `open_sign_editor` (0x3D): редактор таблички. */
+        const val OPEN_SIGN_EDITOR: Int = 0x3D
+
         /** Ресурспаки: снятие (0x51), выдача (0x52). */
         const val RESOURCE_PACK_POP: Int = 0x51
         const val RESOURCE_PACK_PUSH: Int = 0x52
@@ -440,6 +446,7 @@ object Protocol777 {
         const val PLAYER_COMMAND: Int = 0x2A
     }
 }
+
 
 
 

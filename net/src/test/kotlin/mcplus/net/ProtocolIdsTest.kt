@@ -49,7 +49,7 @@ class ProtocolIdsTest {
         )
 
         val expected = expectedConstants()
-        assertEquals(135, expected.size, "Клиентских констант должно быть 135")
+        assertEquals(137, expected.size, "Клиентских констант должно быть 137")
         val seen = HashMap<Int, String>()
         for ((constant, id) in expected) {
             val packet = table[id] ?: fail("$constant: id 0x${id.toString(16)} нет в таблице")
@@ -219,8 +219,11 @@ class ProtocolIdsTest {
         "START_CONFIGURATION" to 0x78,
         "RESOURCE_PACK_POP" to 0x51,
         "RESOURCE_PACK_PUSH" to 0x52,
+        "MOUNT_SCREEN_OPEN" to 0x2A,
+        "OPEN_SIGN_EDITOR" to 0x3D,
     )
 }
+
 
 
 

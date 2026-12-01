@@ -1,4 +1,4 @@
-﻿package mcplus.net
+package mcplus.net
 
 import mcplus.protocol.ByteReader
 import mcplus.protocol.ByteWriter
@@ -305,6 +305,25 @@ class Stage1MorePacketsTest {
         assertEquals(id, reader.readUuid())
         assertEquals(1, reader.readVarInt())
         assertEquals(0, reader.remaining)
+    }
+
+    @Test
+    fun `mount screen reads container columns and entity`() {
+        val body = ByteWriter().writeVarInt(7).writeVarInt(3).writeVarInt(42).toByteArray()
+        val screen = readMountScreen(body)
+        assertEquals(7, screen.containerId)
+        assertEquals(3, screen.columns)
+        assertEquals(42, screen.entityId)
+    }
+
+    @Test
+    fun `sign editor reads position and side`() {
+        val body = ByteWriter().writePosition(10, 64, -20).writeBoolean(true).toByteArray()
+        val editor = readOpenSignEditor(body)
+        assertEquals(10, editor.x)
+        assertEquals(64, editor.y)
+        assertEquals(-20, editor.z)
+        assertTrue(editor.front)
     }
 
     @Test

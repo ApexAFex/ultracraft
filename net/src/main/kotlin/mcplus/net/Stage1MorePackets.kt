@@ -355,6 +355,23 @@ fun readVehicleMove(body: ByteArray): VehicleMove {
     )
 }
 
+/** `mount_screen_open` (0x2A): окно, число колонок инвентаря и сущность. */
+data class MountScreen(val containerId: Int, val columns: Int, val entityId: Int)
+
+fun readMountScreen(body: ByteArray): MountScreen {
+    val reader = ByteReader(body)
+    return MountScreen(reader.readVarInt(), reader.readVarInt(), reader.readVarInt())
+}
+
+/** `open_sign_editor` (0x3D): позиция таблички и сторона (лицевая/обратная). */
+data class SignEditor(val x: Int, val y: Int, val z: Int, val front: Boolean)
+
+fun readOpenSignEditor(body: ByteArray): SignEditor {
+    val reader = ByteReader(body)
+    val position = reader.readPosition()
+    return SignEditor(position.x, position.y, position.z, reader.readBoolean())
+}
+
 /** `set_chunk_cache_center` (0x60): центр кеша чанков, X и Z. */
 fun readChunkCacheCenter(body: ByteArray): Pair<Int, Int> {
     val reader = ByteReader(body)
@@ -463,4 +480,5 @@ private const val MAX_BIOME_BYTES = 2_097_152
 private const val MAX_BIOME_CHUNKS = 1024
 private const val SECTION_BIOME_COUNT = 64
 private const val SIGNATURE_BYTES = 256
+
 

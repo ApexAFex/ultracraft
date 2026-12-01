@@ -410,6 +410,12 @@ class Session internal constructor(
     /** Запросы открыть книгу (`open_book`): номер руки. */
     val openBookRequests = java.util.concurrent.ConcurrentLinkedQueue<Int>()
 
+    /** Экраны лошади/ламы (`mount_screen_open`). */
+    val mountScreens = java.util.concurrent.ConcurrentLinkedQueue<MountScreen>()
+
+    /** Запросы редактора таблички (`open_sign_editor`). */
+    val signEditorRequests = java.util.concurrent.ConcurrentLinkedQueue<SignEditor>()
+
     /** Переводы на другой сервер (`transfer`): адрес и порт. */
     val transferTargets = java.util.concurrent.ConcurrentLinkedQueue<TransferTarget>()
 
@@ -860,6 +866,18 @@ class Session internal constructor(
                     configurationRequested = true
                     println("Сервер вернул клиент в фазу конфигурации")
                 }
+
+                Protocol777.Play.MOUNT_SCREEN_OPEN ->
+                    runCatching { readMountScreen(packet.body) }.onSuccess {
+                        println("Экран лошади: окно ${it.containerId}, колонок ${it.columns}, сущность ${it.entityId}")
+                        mountScreens += it
+                    }
+
+                Protocol777.Play.OPEN_SIGN_EDITOR ->
+                    runCatching { readOpenSignEditor(packet.body) }.onSuccess {
+                        println("Редактор таблички: ${it.x}, ${it.y}, ${it.z}, лицевая=${it.front}")
+                        signEditorRequests += it
+                    }
 
                 Protocol777.Play.RESOURCE_PACK_PUSH ->
                     runCatching { readResourcePackPush(packet.body) }.onSuccess { pack ->
@@ -1574,6 +1592,7 @@ private fun ByteArray.hexIfSmall(): String =
 
 /** Больше пассажиров на одном транспорте не бывает. */
 private const val MAX_PASSENGERS = 64
+
 
 
 
