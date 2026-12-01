@@ -1,4 +1,4 @@
-package mcplus.net.proto
+﻿package mcplus.net.proto
 
 /**
  * Packet ids for Java Edition 26.3 (protocol 777).
@@ -121,6 +121,9 @@ object Protocol777 {
 
         /** `transfer` (0x84): перевод на другой сервер (хост и порт). */
         const val TRANSFER: Int = 0x84
+
+        /** `start_configuration` (0x78): сервер возвращает клиент в фазу конфигурации. */
+        const val START_CONFIGURATION: Int = 0x78
 
         /** `select_advancements_tab` (0x57): вкладка достижений, которую открыть. */
         const val SELECT_ADVANCEMENTS_TAB: Int = 0x57
@@ -430,6 +433,7 @@ object Protocol777 {
         const val PLAYER_COMMAND: Int = 0x2A
     }
 }
+
 
 
 

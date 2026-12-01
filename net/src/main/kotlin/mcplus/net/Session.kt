@@ -1,4 +1,4 @@
-package mcplus.net
+﻿package mcplus.net
 
 import mcplus.net.proto.Protocol777
 import mcplus.protocol.ByteReader
@@ -102,6 +102,11 @@ class Session internal constructor(
     /** Радиус чанков, который сервер держит для этого клиента. */
     @Volatile
     var serverChunkRadius: Int = -1
+        private set
+
+    /** Сервер попросил вернуться в фазу конфигурации (`start_configuration`, 0x78). */
+    @Volatile
+    var configurationRequested: Boolean = false
         private set
 
     /** Центр кеша чанков из `set_chunk_cache_center` (0x60). */
@@ -851,6 +856,11 @@ class Session internal constructor(
                 Protocol777.Play.OPEN_BOOK ->
                     runCatching { readOpenBook(packet.body) }.onSuccess { openBookRequests += it }
 
+                Protocol777.Play.START_CONFIGURATION -> {
+                    configurationRequested = true
+                    println("Сервер вернул клиент в фазу конфигурации")
+                }
+
                 Protocol777.Play.TRANSFER ->
                     runCatching { readTransferTarget(packet.body) }.onSuccess {
                         println("Перевод на сервер ${it.host}:${it.port}")
@@ -1544,6 +1554,7 @@ private fun ByteArray.hexIfSmall(): String =
 
 /** Больше пассажиров на одном транспорте не бывает. */
 private const val MAX_PASSENGERS = 64
+
 
 
 
