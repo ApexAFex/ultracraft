@@ -270,6 +270,14 @@ class Stage1MorePacketsTest {
     }
 
     @Test
+    fun `transfer reads host and port`() {
+        val body = ByteWriter().writeString("play.example.org").writeVarInt(25565).toByteArray()
+        val target = readTransferTarget(body)
+        assertEquals("play.example.org", target.host)
+        assertEquals(25565, target.port)
+    }
+
+    @Test
     fun `seen advancements opens a tab or closes the screen`() {
         val opened = ByteReader(seenAdvancementsBody("minecraft:story/root"))
         assertEquals(0, opened.readVarInt())

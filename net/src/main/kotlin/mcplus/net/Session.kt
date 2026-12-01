@@ -400,6 +400,9 @@ class Session internal constructor(
     /** Запросы открыть книгу (`open_book`): номер руки. */
     val openBookRequests = java.util.concurrent.ConcurrentLinkedQueue<Int>()
 
+    /** Переводы на другой сервер (`transfer`): адрес и порт. */
+    val transferTargets = java.util.concurrent.ConcurrentLinkedQueue<TransferTarget>()
+
     /** Сообщение о смерти из `player_combat_kill` (для экрана смерти). */
     @Volatile
     var lastCombatKill: String? = null
@@ -836,6 +839,12 @@ class Session internal constructor(
 
                 Protocol777.Play.OPEN_BOOK ->
                     runCatching { readOpenBook(packet.body) }.onSuccess { openBookRequests += it }
+
+                Protocol777.Play.TRANSFER ->
+                    runCatching { readTransferTarget(packet.body) }.onSuccess {
+                        println("Перевод на сервер ${it.host}:${it.port}")
+                        transferTargets += it
+                    }
 
                 Protocol777.Play.PONG_RESPONSE -> runCatching { readPong(packet.body) }
 

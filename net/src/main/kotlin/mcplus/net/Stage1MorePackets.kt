@@ -355,6 +355,16 @@ fun readVehicleMove(body: ByteArray): VehicleMove {
     )
 }
 
+/** `transfer` (0x84): адрес сервера, на который переводит текущий. */
+data class TransferTarget(val host: String, val port: Int)
+
+fun readTransferTarget(body: ByteArray): TransferTarget {
+    val reader = ByteReader(body)
+    return TransferTarget(reader.readString(MAX_TRANSFER_HOST), reader.readVarInt())
+}
+
+private const val MAX_TRANSFER_HOST = 255
+
 /** `open_book` (0x3B): номер руки (0 — основная, 1 — вторая). */
 fun readOpenBook(body: ByteArray): Int = ByteReader(body).readVarInt()
 

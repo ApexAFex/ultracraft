@@ -119,6 +119,9 @@ object Protocol777 {
         /** `open_book` (0x3B): сервер просит открыть книгу в руке. */
         const val OPEN_BOOK: Int = 0x3B
 
+        /** `transfer` (0x84): перевод на другой сервер (хост и порт). */
+        const val TRANSFER: Int = 0x84
+
         /** `select_advancements_tab` (0x57): вкладка достижений, которую открыть. */
         const val SELECT_ADVANCEMENTS_TAB: Int = 0x57
 
