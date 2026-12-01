@@ -861,6 +861,26 @@ class Session internal constructor(
                     println("Сервер вернул клиент в фазу конфигурации")
                 }
 
+                Protocol777.Play.RESOURCE_PACK_PUSH ->
+                    runCatching { readResourcePackPush(packet.body) }.onSuccess { pack ->
+                        println(
+                            "Набор ресурсов: ${pack.url} (" +
+                                (if (pack.required) "обязательный" else "необязательный") + ")",
+                        )
+                        // Приём и наложение ещё не сделаны (1-10b); отказ не рвёт игру.
+                        send(
+                            Packet(
+                                Protocol777.Play.RESOURCE_PACK_SERVERBOUND,
+                                resourcePackDeclineBody(pack.id),
+                            ),
+                        )
+                    }
+
+                Protocol777.Play.RESOURCE_PACK_POP ->
+                    runCatching { readResourcePackPop(packet.body) }.onSuccess {
+                        println(if (it == null) "Наборы ресурсов сняты" else "Набор ресурсов снят: $it")
+                    }
+
                 Protocol777.Play.TRANSFER ->
                     runCatching { readTransferTarget(packet.body) }.onSuccess {
                         println("Перевод на сервер ${it.host}:${it.port}")
@@ -1554,6 +1574,7 @@ private fun ByteArray.hexIfSmall(): String =
 
 /** Больше пассажиров на одном транспорте не бывает. */
 private const val MAX_PASSENGERS = 64
+
 
 
 

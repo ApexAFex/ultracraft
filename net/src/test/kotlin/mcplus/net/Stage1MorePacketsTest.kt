@@ -1,4 +1,4 @@
-package mcplus.net
+﻿package mcplus.net
 
 import mcplus.protocol.ByteReader
 import mcplus.protocol.ByteWriter
@@ -270,6 +270,44 @@ class Stage1MorePacketsTest {
     }
 
     @Test
+    fun `resource pack push reads url hash and prompt`() {
+        val id = java.util.UUID.fromString("00000000-0000-0000-0000-0000000000aa")
+        val body = ByteWriter()
+            .writeUuid(id)
+            .writeString("https://example.org/pack.zip")
+            .writeString("0123456789abcdef")
+            .writeBoolean(true)
+            .writeBoolean(true)
+            .writeByte(8)
+            .writeShort("pack".toByteArray(Charsets.UTF_8).size)
+            .writeBytes("pack".toByteArray(Charsets.UTF_8))
+            .toByteArray()
+        val pack = readResourcePackPush(body)
+        assertEquals(id, pack.id)
+        assertEquals("https://example.org/pack.zip", pack.url)
+        assertEquals("0123456789abcdef", pack.hash)
+        assertTrue(pack.required)
+        assertEquals("pack", pack.prompt)
+    }
+
+    @Test
+    fun `resource pack pop can remove one or all`() {
+        val id = java.util.UUID.randomUUID()
+        val one = ByteWriter().writeBoolean(true).writeUuid(id).toByteArray()
+        assertEquals(id, readResourcePackPop(one))
+        assertEquals(null, readResourcePackPop(ByteWriter().writeBoolean(false).toByteArray()))
+    }
+
+    @Test
+    fun `decline body is uuid and action`() {
+        val id = java.util.UUID.randomUUID()
+        val reader = ByteReader(resourcePackDeclineBody(id))
+        assertEquals(id, reader.readUuid())
+        assertEquals(1, reader.readVarInt())
+        assertEquals(0, reader.remaining)
+    }
+
+    @Test
     fun `chunk cache center reads x and z`() {
         val body = ByteWriter().writeVarInt(-4).writeVarInt(17).toByteArray()
         assertEquals(-4 to 17, readChunkCacheCenter(body))
@@ -295,3 +333,4 @@ class Stage1MorePacketsTest {
         assertEquals(0, closed.remaining)
     }
 }
+

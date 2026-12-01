@@ -1,4 +1,4 @@
-package mcplus.net
+﻿package mcplus.net
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,7 +49,7 @@ class ProtocolIdsTest {
         )
 
         val expected = expectedConstants()
-        assertEquals(133, expected.size, "Клиентских констант должно быть 133")
+        assertEquals(135, expected.size, "Клиентских констант должно быть 135")
         val seen = HashMap<Int, String>()
         for ((constant, id) in expected) {
             val packet = table[id] ?: fail("$constant: id 0x${id.toString(16)} нет в таблице")
@@ -217,8 +217,11 @@ class ProtocolIdsTest {
         "TRANSFER" to 0x84,
         "SET_CHUNK_CACHE_CENTER" to 0x60,
         "START_CONFIGURATION" to 0x78,
+        "RESOURCE_PACK_POP" to 0x51,
+        "RESOURCE_PACK_PUSH" to 0x52,
     )
 }
+
 
 
 

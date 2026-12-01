@@ -1,4 +1,4 @@
-package mcplus.net
+﻿package mcplus.net
 
 import mcplus.protocol.ByteReader
 import mcplus.protocol.ByteWriter
@@ -361,6 +361,42 @@ fun readChunkCacheCenter(body: ByteArray): Pair<Int, Int> {
     return reader.readVarInt() to reader.readVarInt()
 }
 
+/**
+ * `resource_pack_push` (0x52): набор ресурсов, который предлагает сервер.
+ *
+ * Тело: UUID, URL, хеш, флаг «обязательный» и необязательный компонент-подсказка.
+ */
+data class ResourcePackRequest(
+    val id: java.util.UUID,
+    val url: String,
+    val hash: String,
+    val required: Boolean,
+    val prompt: String?,
+)
+
+fun readResourcePackPush(body: ByteArray): ResourcePackRequest {
+    val reader = ByteReader(body)
+    val id = reader.readUuid()
+    val url = reader.readString(MAX_RESOURCE_PACK_URL)
+    val hash = reader.readString(MAX_RESOURCE_PACK_HASH)
+    val required = reader.readBoolean()
+    val prompt = if (reader.readBoolean()) componentText(NbtReader.read(reader)) else null
+    return ResourcePackRequest(id, url, hash, required, prompt)
+}
+
+/** `resource_pack_pop` (0x51): снять набор; null — снять все. */
+fun readResourcePackPop(body: ByteArray): java.util.UUID? {
+    val reader = ByteReader(body)
+    return if (reader.readBoolean()) reader.readUuid() else null
+}
+
+/** Ответ на набор ресурсов: UUID и действие (1 — отказ). */
+fun resourcePackDeclineBody(id: java.util.UUID): ByteArray =
+    ByteWriter().writeUuid(id).writeVarInt(1).toByteArray()
+
+private const val MAX_RESOURCE_PACK_URL = 32_767
+private const val MAX_RESOURCE_PACK_HASH = 40
+
 /** `transfer` (0x84): адрес сервера, на который переводит текущий. */
 data class TransferTarget(val host: String, val port: Int)
 
@@ -427,3 +463,4 @@ private const val MAX_BIOME_BYTES = 2_097_152
 private const val MAX_BIOME_CHUNKS = 1024
 private const val SECTION_BIOME_COUNT = 64
 private const val SIGNATURE_BYTES = 256
+

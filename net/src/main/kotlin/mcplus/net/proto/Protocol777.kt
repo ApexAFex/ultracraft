@@ -125,6 +125,10 @@ object Protocol777 {
         /** `start_configuration` (0x78): сервер возвращает клиент в фазу конфигурации. */
         const val START_CONFIGURATION: Int = 0x78
 
+        /** Ресурспаки: снятие (0x51), выдача (0x52). */
+        const val RESOURCE_PACK_POP: Int = 0x51
+        const val RESOURCE_PACK_PUSH: Int = 0x52
+
         /** `select_advancements_tab` (0x57): вкладка достижений, которую открыть. */
         const val SELECT_ADVANCEMENTS_TAB: Int = 0x57
 
@@ -173,6 +177,9 @@ object Protocol777 {
 
         /** `seen_advancements` (0x33): открыл вкладку достижений или закрыл экран. */
         const val SEEN_ADVANCEMENTS_SERVERBOUND: Int = 0x33
+
+        /** `resource_pack` (0x32): ответ на предложение набора ресурсов. */
+        const val RESOURCE_PACK_SERVERBOUND: Int = 0x32
 
         /** Cookie: запрос (0x15), сохранение (0x7A) и серверный ответ (0x15). */
         const val COOKIE_REQUEST: Int = 0x15
@@ -433,6 +440,7 @@ object Protocol777 {
         const val PLAYER_COMMAND: Int = 0x2A
     }
 }
+
 
 
 
