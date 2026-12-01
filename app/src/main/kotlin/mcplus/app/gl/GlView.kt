@@ -1690,7 +1690,13 @@ private val POSE_FIELDS = listOf(
                         if (input.advancementsToggleRequested && !dead && !chat.open) {
                             if (openContainer == null && !inventoryOpen) {
                                 advancementsOpen = !advancementsOpen
-                                if (advancementsOpen) statisticsOpen = false
+                                if (advancementsOpen) {
+                                    statisticsOpen = false
+                                    // «Просмотрено»: сервер должен знать, какую вкладку открыли.
+                                    session?.let { it.sendSeenAdvancements(it.selectedAdvancementsTab) }
+                                } else {
+                                    session?.sendSeenAdvancements(null)
+                                }
                             }
                         }
                         // K — экран статистики. Стрелки влево/вправо меняют вид счётчика,
@@ -1915,7 +1921,10 @@ private val POSE_FIELDS = listOf(
                                 openContainer != null -> session?.closeContainer()
                                 inventoryOpen -> inventoryOpen = false
                                 bookScreens != null -> bookScreens = null
-                                advancementsOpen -> advancementsOpen = false
+                                advancementsOpen -> {
+                                    advancementsOpen = false
+                                    session?.sendSeenAdvancements(null)
+                                }
                                 statisticsOpen -> statisticsOpen = false
                                 recipeBookOpen -> recipeBookOpen = false
                                 linksOpen -> linksOpen = false

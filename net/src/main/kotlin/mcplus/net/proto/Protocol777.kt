@@ -165,6 +165,9 @@ object Protocol777 {
         /** `chat_ack` (0x06): сколько сообщений чата мы подтвердили (VarInt). */
         const val CHAT_ACK_SERVERBOUND: Int = 0x06
 
+        /** `seen_advancements` (0x33): открыл вкладку достижений или закрыл экран. */
+        const val SEEN_ADVANCEMENTS_SERVERBOUND: Int = 0x33
+
         /** Cookie: запрос (0x15), сохранение (0x7A) и серверный ответ (0x15). */
         const val COOKIE_REQUEST: Int = 0x15
         const val STORE_COOKIE: Int = 0x7A

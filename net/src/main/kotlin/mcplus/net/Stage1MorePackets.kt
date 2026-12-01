@@ -357,6 +357,18 @@ fun readVehicleMove(body: ByteArray): VehicleMove {
 
 /** `open_book` (0x3B): номер руки (0 — основная, 1 — вторая). */
 fun readOpenBook(body: ByteArray): Int = ByteReader(body).readVarInt()
+
+/**
+ * `seen_advancements` (0x33): действие и, для «открыл вкладку», её идентификатор.
+ *
+ * Действия в порядке enum сервера: 0 — OPENED_TAB, 1 — CLOSED_SCREEN.
+ */
+fun seenAdvancementsBody(tab: String?): ByteArray =
+    if (tab == null) {
+        ByteWriter().writeVarInt(1).toByteArray()
+    } else {
+        ByteWriter().writeVarInt(0).writeString(tab).toByteArray()
+    }
 fun parseBiomeSections(data: ByteArray, sectionCount: Int): List<IntArray> {
     val reader = ByteReader(data)
     val sections = List(sectionCount) {

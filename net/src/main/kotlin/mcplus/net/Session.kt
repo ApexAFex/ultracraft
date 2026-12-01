@@ -320,6 +320,23 @@ class Session internal constructor(
     fun pollCommandSuggestions(): CommandSuggestions? = suggestions.poll()
 
     /**
+     * Сообщает серверу, что экран достижений открыт на вкладке [tab] или закрыт (`null`).
+     *
+     * Идентификатор вкладки приходит пакетом `select_advancements_tab`: без него сервер
+     * не знает, какую вкладку игрок «увидел», и достижения остаются непросмотренными.
+     */
+    fun sendSeenAdvancements(tab: String?) {
+        runCatching {
+            send(
+                Packet(
+                    Protocol777.Play.SEEN_ADVANCEMENTS_SERVERBOUND,
+                    seenAdvancementsBody(tab),
+                ),
+            )
+        }
+    }
+
+    /**
      * Подтверждает полученные сообщения чата (`chat_ack`, 0x06).
      *
      * Тело — один VarInt: сколько сообщений подтверждено с прошлого раза. Без этого

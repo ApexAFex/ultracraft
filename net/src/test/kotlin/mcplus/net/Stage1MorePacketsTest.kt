@@ -1,5 +1,6 @@
 package mcplus.net
 
+import mcplus.protocol.ByteReader
 import mcplus.protocol.ByteWriter
 import java.util.UUID
 import kotlin.test.Test
@@ -266,5 +267,17 @@ class Stage1MorePacketsTest {
     fun `open book reads the hand`() {
         assertEquals(0, readOpenBook(ByteWriter().writeVarInt(0).toByteArray()))
         assertEquals(1, readOpenBook(ByteWriter().writeVarInt(1).toByteArray()))
+    }
+
+    @Test
+    fun `seen advancements opens a tab or closes the screen`() {
+        val opened = ByteReader(seenAdvancementsBody("minecraft:story/root"))
+        assertEquals(0, opened.readVarInt())
+        assertEquals("minecraft:story/root", opened.readString())
+        assertEquals(0, opened.remaining)
+
+        val closed = ByteReader(seenAdvancementsBody(null))
+        assertEquals(1, closed.readVarInt())
+        assertEquals(0, closed.remaining)
     }
 }
