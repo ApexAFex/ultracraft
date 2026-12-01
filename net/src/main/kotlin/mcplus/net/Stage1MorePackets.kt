@@ -355,6 +355,12 @@ fun readVehicleMove(body: ByteArray): VehicleMove {
     )
 }
 
+/** `set_chunk_cache_center` (0x60): центр кеша чанков, X и Z. */
+fun readChunkCacheCenter(body: ByteArray): Pair<Int, Int> {
+    val reader = ByteReader(body)
+    return reader.readVarInt() to reader.readVarInt()
+}
+
 /** `transfer` (0x84): адрес сервера, на который переводит текущий. */
 data class TransferTarget(val host: String, val port: Int)
 

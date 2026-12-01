@@ -104,7 +104,7 @@
 | 0x5D | `set_border_warning_delay` | ✅ | — | разобран и применён |
 | 0x5E | `set_border_warning_distance` | ✅ | — | разобран и применён |
 | 0x5F | `set_camera` | ✅ | — | камера у наблюдаемой сущности (1-20a) |
-| 0x60 | `set_chunk_cache_center` | ⬜ | 0-01 | центр кеша чанков (признак смены мира) |
+| 0x60 | `set_chunk_cache_center` | ✅ | — | центр кеша чанков, X и Z (0-01) |
 | 0x61 | `set_chunk_cache_radius` | ✅ | — | разобран |
 | 0x62 | `set_cursor_item` | ✅ | — | разобран |
 | 0x63 | `set_default_spawn_position` | ✅ | — | точка и углы в F3 (1-20b) |
@@ -153,7 +153,8 @@
 | 0x8E | `clear_dialog` | ⬜ | 1-07 | закрыть диалог |
 | 0x8F | `show_dialog` | ⬜ | 1-07 | показать диалог |
 
-Итого: 144 пакета — ✅ 130, 🟡 4, ⬜ 10.
+Итого: 144 пакета — ✅ 131, 🟡 4, ⬜ 9.
+
 
 
 

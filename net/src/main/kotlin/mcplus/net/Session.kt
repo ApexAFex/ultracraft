@@ -104,6 +104,11 @@ class Session internal constructor(
     var serverChunkRadius: Int = -1
         private set
 
+    /** Центр кеша чанков из `set_chunk_cache_center` (0x60). */
+    @Volatile
+    var serverChunkCenter: Pair<Int, Int>? = null
+        private set
+
     var playerPosition: PlayerPosition? = null
         private set
 
@@ -741,6 +746,12 @@ class Session internal constructor(
 
                 Protocol777.Play.SET_CHUNK_CACHE_RADIUS ->
                     serverChunkRadius = runCatching { ByteReader(packet.body).readVarInt() }.getOrDefault(-1)
+
+                Protocol777.Play.SET_CHUNK_CACHE_CENTER -> runCatching {
+                    val center = readChunkCacheCenter(packet.body)
+                    serverChunkCenter = center
+                    println("Центр кеша чанков: ${center.first}, ${center.second}")
+                }
 
                 Protocol777.Play.MAP_DATA -> maps.onPacket(packet.id, packet.body)
 

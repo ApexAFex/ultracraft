@@ -270,6 +270,12 @@ class Stage1MorePacketsTest {
     }
 
     @Test
+    fun `chunk cache center reads x and z`() {
+        val body = ByteWriter().writeVarInt(-4).writeVarInt(17).toByteArray()
+        assertEquals(-4 to 17, readChunkCacheCenter(body))
+    }
+
+    @Test
     fun `transfer reads host and port`() {
         val body = ByteWriter().writeString("play.example.org").writeVarInt(25565).toByteArray()
         val target = readTransferTarget(body)
