@@ -377,6 +377,12 @@ class Session internal constructor(
     /** Cookie, сохранённые сервером (`store_cookie`). */
     val cookies = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
+    /** Движение транспорта (`move_vehicle`): применяется в рендер-потоке. */
+    val vehicleMoves = java.util.concurrent.ConcurrentLinkedQueue<VehicleMove>()
+
+    /** Запросы открыть книгу (`open_book`): номер руки. */
+    val openBookRequests = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+
     /** Сообщение о смерти из `player_combat_kill` (для экрана смерти). */
     @Volatile
     var lastCombatKill: String? = null
@@ -807,6 +813,12 @@ class Session internal constructor(
                             ),
                         )
                     }
+
+                Protocol777.Play.MOVE_VEHICLE ->
+                    runCatching { readVehicleMove(packet.body) }.onSuccess { vehicleMoves += it }
+
+                Protocol777.Play.OPEN_BOOK ->
+                    runCatching { readOpenBook(packet.body) }.onSuccess { openBookRequests += it }
 
                 Protocol777.Play.PONG_RESPONSE -> runCatching { readPong(packet.body) }
 

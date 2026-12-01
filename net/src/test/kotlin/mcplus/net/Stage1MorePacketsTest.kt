@@ -247,4 +247,24 @@ class Stage1MorePacketsTest {
         players.onPacket(mcplus.net.proto.Protocol777.Play.PLAYER_INFO, hide)
         assertTrue(players.names().isEmpty())
     }
+
+    @Test
+    fun `vehicle move reads position and angles`() {
+        val body = ByteWriter()
+            .writeDouble(10.5).writeDouble(64.0).writeDouble(-3.25)
+            .writeFloat(90f).writeFloat(-15f)
+            .toByteArray()
+        val move = readVehicleMove(body)
+        assertEquals(10.5, move.x)
+        assertEquals(64.0, move.y)
+        assertEquals(-3.25, move.z)
+        assertEquals(90f, move.yaw)
+        assertEquals(-15f, move.pitch)
+    }
+
+    @Test
+    fun `open book reads the hand`() {
+        assertEquals(0, readOpenBook(ByteWriter().writeVarInt(0).toByteArray()))
+        assertEquals(1, readOpenBook(ByteWriter().writeVarInt(1).toByteArray()))
+    }
 }

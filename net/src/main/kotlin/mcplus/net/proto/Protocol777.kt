@@ -113,6 +113,12 @@ object Protocol777 {
         const val COMMAND_SUGGESTIONS: Int = 0x0F
         const val CUSTOM_CHAT_COMPLETIONS: Int = 0x17
 
+        /** `move_vehicle` (0x3A): позиция и углы транспорта, на котором мы едем. */
+        const val MOVE_VEHICLE: Int = 0x3A
+
+        /** `open_book` (0x3B): сервер просит открыть книгу в руке. */
+        const val OPEN_BOOK: Int = 0x3B
+
         /** `select_advancements_tab` (0x57): вкладка достижений, которую открыть. */
         const val SELECT_ADVANCEMENTS_TAB: Int = 0x57
 

@@ -334,7 +334,29 @@ fun readBiomeUpdates(body: ByteArray): List<BiomeUpdate> {
     }
 }
 
-/** Разбирает [BiomeUpdate.data] в 64 номера биома на секцию. */
+/** `move_vehicle` (0x3A): позиция и углы транспорта (`PositionAndRotation`). */
+data class VehicleMove(
+    val x: Double,
+    val y: Double,
+    val z: Double,
+    val yaw: Float,
+    val pitch: Float,
+)
+
+fun readVehicleMove(body: ByteArray): VehicleMove {
+    val reader = ByteReader(body)
+    // Vec3 в сетевом коде — три double, затем два float углов.
+    return VehicleMove(
+        x = reader.readDouble(),
+        y = reader.readDouble(),
+        z = reader.readDouble(),
+        yaw = reader.readFloat(),
+        pitch = reader.readFloat(),
+    )
+}
+
+/** `open_book` (0x3B): номер руки (0 — основная, 1 — вторая). */
+fun readOpenBook(body: ByteArray): Int = ByteReader(body).readVarInt()
 fun parseBiomeSections(data: ByteArray, sectionCount: Int): List<IntArray> {
     val reader = ByteReader(data)
     val sections = List(sectionCount) {

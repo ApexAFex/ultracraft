@@ -1591,6 +1591,8 @@ private val POSE_FIELDS = listOf(
                             session?.requestCommandSuggestions(suggestText)
                             suggestSent = true
                         }
+                        // Сервер попросил открыть книгу в руке (`open_book`, 0x3B).
+                        session?.openBookRequests?.poll()?.let { openHeldBook() }
 
                         // Покадровая анимация текстур: вода, лава и огонь меняют слой атласа,
                         // когда приходит время следующего кадра. Меши при этом не трогаются.
@@ -3008,6 +3010,13 @@ private val POSE_FIELDS = listOf(
                         // остаётся сообщать клавиши и держать камеру на транспорте.
                         val riding = session?.ridingId?.let { id -> entities.firstOrNull { it.id == id } }
                         if (riding != null && !paused) {
+                            // Сервер сам двигает транспорт (`move_vehicle`, 0x3A):
+                            // ставим сущность на присланную позицию, иначе игрок «дрожит».
+                            while (true) {
+                                val move = session?.vehicleMoves?.poll() ?: break
+                                riding.place(move.x, move.y, move.z)
+                                riding.look(move.yaw, move.pitch)
+                            }
                             player.x = riding.x
                             // Глаза на высоте сиденья своего транспорта: в лодке одно, на лошади другое.
                             player.y = riding.y + VehicleSeat.eyeOffset(entityTypes.nameOf(riding.type))
