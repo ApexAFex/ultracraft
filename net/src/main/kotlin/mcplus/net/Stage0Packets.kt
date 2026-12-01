@@ -134,6 +134,16 @@ fun readSectionBlocksUpdate(body: ByteArray): SectionBlocksUpdate {
     return SectionBlocksUpdate(sectionX, sectionY, sectionZ, changes)
 }
 
+/** `add_transient_block` (0x25): позиция и номер состояния временного блока. */
+data class TransientBlock(val x: Int, val y: Int, val z: Int, val state: Int)
+
+fun readAddTransientBlock(body: ByteArray): TransientBlock {
+    val reader = ByteReader(body)
+    val position = reader.readPosition()
+    val state = reader.readVarInt()
+    return TransientBlock(position.x, position.y, position.z, state)
+}
+
 /** `forget_level_chunk` (0x26): координаты чанка одним long (`ChunkPos`). */
 data class ChunkPosition(val x: Int, val z: Int)
 

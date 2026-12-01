@@ -70,6 +70,12 @@ object Protocol777 {
     }
 
     object Play {
+        /** `chunk_batch_start` (0x0C): начало пачки чанков, полей нет. */
+        const val CHUNK_BATCH_START: Int = 0x0C
+
+        /** `add_transient_block` (0x25): временный блок (позиция и состояние). */
+        const val ADD_TRANSIENT_BLOCK: Int = 0x25
+
         /** `stop_sound` (0x79): остановить звук по источнику и/или имени. */
         const val STOP_SOUND: Int = 0x79
 
@@ -370,6 +376,7 @@ object Protocol777 {
         const val PLAYER_COMMAND: Int = 0x2A
     }
 }
+
 
 
 

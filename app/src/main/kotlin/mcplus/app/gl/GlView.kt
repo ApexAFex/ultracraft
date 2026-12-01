@@ -4546,6 +4546,13 @@ private val POSE_FIELDS = listOf(
                             val pickup = pendingPickups.poll() ?: break
                             pickups += pickup
                         }
+                        // Временные блоки: ставим и сразу пересобираем чанк.
+                        while (true) {
+                            val transient = session?.transientBlocks?.poll() ?: break
+                            if (world.setBlock(transient.x, transient.y, transient.z, transient.state)) {
+                                remeshAround(transient.x, transient.y, transient.z)
+                            }
+                        }
                         // Остановка звука с сервера (`stop_sound`).
                         while (true) {
                             val stop = session?.stopSounds?.poll() ?: break

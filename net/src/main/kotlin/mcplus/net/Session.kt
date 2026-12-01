@@ -249,6 +249,14 @@ class Session internal constructor(
     /** Очередь «остановить звук»: движок звука живёт в рендере. */
     val stopSounds = java.util.concurrent.ConcurrentLinkedQueue<StopSound>()
 
+    /** Временные блоки (`add_transient_block`): применяются в рендер-потоке. */
+    val transientBlocks = java.util.concurrent.ConcurrentLinkedQueue<TransientBlock>()
+
+    /** Сколько пачек чанков началось (`chunk_batch_start`). */
+    @Volatile
+    var chunkBatchStarts: Int = 0
+        private set
+
     /** MOTD сервера из `server_data` и размер иконки. */
     @Volatile
     var serverMotd: String? = null
@@ -711,6 +719,11 @@ class Session internal constructor(
 
                 Protocol777.Play.RECIPE_BOOK_SETTINGS ->
                     runCatching { readRecipeBookSettings(packet.body) }.onSuccess { recipeSettings = it }
+
+                Protocol777.Play.CHUNK_BATCH_START -> chunkBatchStarts++
+
+                Protocol777.Play.ADD_TRANSIENT_BLOCK ->
+                    runCatching { transientBlocks += readAddTransientBlock(packet.body) }
 
                 Protocol777.Play.STOP_SOUND ->
                     runCatching { stopSounds += readStopSound(packet.body) }

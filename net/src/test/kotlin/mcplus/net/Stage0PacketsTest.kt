@@ -117,6 +117,19 @@ class Stage0PacketsTest {
     }
 
     @Test
+    fun `transient block reads position and state`() {
+        val body = ByteWriter()
+            .writePosition(10, 64, -5)
+            .writeVarInt(1234)
+            .toByteArray()
+        val block = readAddTransientBlock(body)
+        assertEquals(10, block.x)
+        assertEquals(64, block.y)
+        assertEquals(-5, block.z)
+        assertEquals(1234, block.state)
+    }
+
+    @Test
     fun `forget chunk reads both coordinates`() {
         val packed = (0x00000005L) or (0xFFFFFFFEL shl 32)
         val body = ByteWriter().writeLong(packed).toByteArray()
